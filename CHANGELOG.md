@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+## 1.8.3
+
 - Opening the LaTeX editor shrinks a manually enlarged chat input to keep its controls visible. Closing the editor restores the preferred height.
 
 - The LaTeX edit notice identifies the chat by its tab number when an agent is working or changes are awaiting review.
