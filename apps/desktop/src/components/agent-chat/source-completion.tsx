@@ -95,6 +95,7 @@ export function SourceCompletion({ projectId, chatId, draft, input, change }: { 
           await Promise.all(Array.from({ length: Math.min(2, sources.length) }, async () => {
             while (alive && cursor < sources.length && next.length < 100) {
               const source = sources[cursor++];
+              if (source.kind === "http" || source.kind === "serviceApi") continue;
               try {
                 const listing = await browse(source.id, "/", "");
                 if (!alive) return;

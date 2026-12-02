@@ -105,6 +105,7 @@ export async function createProject(
       instructions: request.settings.instructions,
       optimizeImportedImages: request.settings.optimizeImportedImages,
       sources,
+      apiGuidance: request.settings.apiGuidance,
       connections: request.settings.connections ?? [],
     },
     files,

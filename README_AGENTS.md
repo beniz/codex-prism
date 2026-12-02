@@ -201,7 +201,7 @@ Creating a project copies the complete starter body, bibliography, classes, styl
 ## Project data sources
 
 Project creation and **Project settings → Data sources** offer **Add files**,
-**Add directory**, and **Add SSH connection**. Sources are optional and are saved
+**Add directory**, **Add SSH connection**, and **Add URL**. Sources are optional and are saved
 even when you create a project without an initial writing prompt. Every chat
 receives the current source manifest on its next turn.
 
@@ -220,6 +220,8 @@ Existing files under `attachments/` are registered once, without following
 symlinks. Removed registrations are not rediscovered. Older images elsewhere can
 be registered explicitly. File-source paths stay project-relative and each chat
 reads its own proposal copy.
+
+URL sources support a fixed HTTP resource or a Service API base URL. Optional API guidance is shared with every chat. The agent uses `url_request` to read a resource or query a service and `url_import` to save those exact bytes into its proposal. Imports are limited to 8 MiB each. Handles expire at turn completion. Use a user-established tunnel for a private endpoint. To test against an existing Visdom service, set `PRISM_TEST_VISDOM_URL` and run `cargo test --manifest-path crates/prism-core/Cargo.toml live_visdom_read -- --ignored`.
 
 ## Referencing data sources in chat
 

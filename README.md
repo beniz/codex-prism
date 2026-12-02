@@ -113,7 +113,7 @@ For the third example, add the paper in project settings first, then type `@` an
 | To… | Do this |
 | --- | --- |
 | Set shared instructions or rename a project | Click the project title. |
-| Add research material | Project settings → Data sources → Add files / Add directory / Add SSH connection. |
+| Add research material | Project settings → Data sources → Add files / Add directory / Add SSH connection / Add URL. |
 | Reference a registered source | Type `@`, then Tab; use arrows and Tab/Enter to choose, Escape to close. |
 | Reuse your own starter | Put it in `~/.codexprism/templates/`, then open **My Templates → Refresh**. [Template guide](README_AGENTS.md#private-templates) |
 | Complete LaTeX commands and citations | Type `\footn` or `\textci` and accept with Enter or Tab. Inside `\textcite{}`, type part of a key, author, title, or year. Ctrl+Space opens suggestions and Escape closes them. |
@@ -123,6 +123,8 @@ For the third example, add the paper in project settings first, then type `@` an
 | Plan before editing | Press Shift+Tab in an idle chat composer. |
 | Reuse a prompt | Press Up in an empty composer; Down returns through history. |
 | Save a manual recovery point | History → Save checkpoint. |
+
+**URL sources.** Choose **Generic HTTP** for one webpage, dataset, image, or PDF. Choose **Service API** for an API base URL reachable from your machine. For example, name a Visdom source `training`, enter `http://localhost:8097/`, and add guidance such as “POST JSON to win_data with eid and win to read a plot.” Select the source with `@` and ask the chat to compare runs, save the underlying metrics, and add a figure. Service APIs allow GET and JSON POST within the configured base path. Use a trusted, unauthenticated service. Figures saved with Keep can be compiled offline.
 
 ### Data-source references
 
