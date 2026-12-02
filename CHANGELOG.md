@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Chats default to GPT-6.2 Sol with High reasoning effort when a project has no saved preference.
+
 ## 1.8.3
 
 - Opening the LaTeX editor shrinks a manually enlarged chat input to keep its controls visible. Closing the editor restores the preferred height.

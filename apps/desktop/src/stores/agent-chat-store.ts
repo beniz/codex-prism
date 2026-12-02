@@ -154,6 +154,9 @@ function flushDeltas() {
     return tabs.every((t, i) => t === s.tabs[i]) ? s : { tabs };
   });
 }
+const DEFAULT_MODEL = "gpt-6.2-sol";
+const DEFAULT_EFFORT = "high";
+
 export const useAgentChatStore = create<ChatState>((set, get) => ({
   restoringChats: false,
   tabs: [first],
@@ -294,8 +297,8 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
   review: { active: false, changes: [] },
   locked: false,
   requests: [],
-  selectedModel: "gpt-5.6-sol",
-  effortLevel: "xhigh",
+  selectedModel: DEFAULT_MODEL,
+  effortLevel: DEFAULT_EFFORT,
   pendingInitialPrompt: null,
   pendingAttachments: [],
   setPendingInitialPrompt: (pendingInitialPrompt) =>
@@ -335,8 +338,8 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
     const t = initialTabs.find(item => item.id === saved?.activeTabId) ?? initialTabs[0];
     set({
       restoringChats: !!root,
-      selectedModel: model ?? saved?.selectedModel ?? "gpt-5.6-sol",
-      effortLevel: effort ?? saved?.effortLevel ?? "xhigh",
+      selectedModel: model ?? saved?.selectedModel ?? DEFAULT_MODEL,
+      effortLevel: effort ?? saved?.effortLevel ?? DEFAULT_EFFORT,
       tabs: initialTabs,
       activeTabId: t.id,
       activeProjectPath: root,

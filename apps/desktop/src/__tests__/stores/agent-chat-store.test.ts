@@ -223,8 +223,8 @@ describe("Codex turn lifecycle", () => {
       "p1",
       null,
       "Fix equations",
-      "gpt-5.6-sol",
-      "xhigh",
+      "gpt-6.2-sol",
+      "high",
       [],
       undefined,
       "Fix equations",
@@ -849,7 +849,7 @@ describe("project model preferences", () => {
     expect(readChatTabs("/paper")).toMatchObject({ selectedModel: "custom-model", effortLevel: "high" });
     useAgentChatStore.getState().resetForProject("/other");
     await vi.waitFor(() => expect(useAgentChatStore.getState().restoringChats).toBe(false));
-    expect(useAgentChatStore.getState().selectedModel).toBe("gpt-5.6-sol");
+    expect(useAgentChatStore.getState().selectedModel).toBe("gpt-6.2-sol");
     useAgentChatStore.setState({ selectedModel: "", effortLevel: "" });
     useAgentChatStore.getState().resetForProject("/paper");
     await vi.waitFor(() => expect(useAgentChatStore.getState().restoringChats).toBe(false));
