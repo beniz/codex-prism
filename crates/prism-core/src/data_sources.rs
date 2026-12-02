@@ -48,6 +48,8 @@ pub(crate) struct Settings {
     pub revision: u64,
     #[serde(default)]
     pub file_sources_migrated: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub api_guidance: BTreeMap<String,String>,
     pub instructions: String,
     pub sources: Vec<Source>,
     #[serde(default)]
@@ -328,6 +330,11 @@ pub(crate) fn settings(
                 }
                 continue;
             }
+            if crate::url_sources::kind(&source.kind) {
+                crate::url_sources::base(&source.path)?;
+                if source.connection_id.is_some() { return Err("URL sources cannot use an SSH profile".into()); }
+                continue;
+            }
             if source.kind
                 != if source.connection_id.is_some() {
                     "remoteDirectory"
@@ -386,6 +393,7 @@ pub(crate) fn settings(
         }
         next.completion_aliases = current.completion_aliases.clone();
         crate::source_completion::assign_aliases(&mut next);
+        next.api_guidance.retain(|id, _| next.sources.iter().any(|s| s.id == *id && s.kind == "serviceApi"));
         next.file_sources_migrated = true;
         next.revision += 1;
         all.insert(id.into(), next.clone());
@@ -402,6 +410,7 @@ pub(crate) async fn status(
 ) -> Vec<serde_json::Value> {
     let mut result = Vec::new();
     for source in sources {
+        if crate::url_sources::kind(&source.kind) { continue; }
         let path = source.path.clone();
         let Ok(permit) = CHECKS.try_acquire() else {
             result.push(serde_json::json!({"id":source.id,"reachable":false,"error":"Directory checks are busy; refresh to retry"}));

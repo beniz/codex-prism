@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Register HTTP resources and service APIs as project data sources. Chats can query live metrics and save figures or data into their proposals.
+
 - PDF exports use the previewed document’s filename, so a paper and its supplement have distinct suggested names.
 
 - Keep now stores compact PDF previews with their SyncTeX sources and reclaims superseded accepted builds in the background.

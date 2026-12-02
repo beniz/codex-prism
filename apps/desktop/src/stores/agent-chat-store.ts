@@ -1,8 +1,22 @@
 import { holdReviewedPdfs } from "@/lib/chat-pdf-handoff";
-import { useActivityStore, endStoppingActivity, beginActivity, proposalActivityBusy, startActivityTurn, updateActivityItem, finishActivityTurn, resetActivities, disconnectActivities } from "./activity-store";
+import {
+  useActivityStore,
+  endStoppingActivity,
+  beginActivity,
+  proposalActivityBusy,
+  startActivityTurn,
+  updateActivityItem,
+  finishActivityTurn,
+  resetActivities,
+  disconnectActivities,
+} from "./activity-store";
 import { repairPromptSummary } from "@/lib/repair-prompt";
 import { sourcePromptText, sourceRequest } from "@/lib/source-completion";
-import { readChatTabs, writeChatTabs, type SavedChatTabs } from "@/lib/chat-tabs";
+import {
+  readChatTabs,
+  writeChatTabs,
+  type SavedChatTabs,
+} from "@/lib/chat-tabs";
 import { toast } from "sonner";
 import { coalescedRefresh } from "@/lib/coalesced-refresh";
 import { create } from "zustand";
@@ -186,7 +200,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       { projectWide: action === "apply" || action === "save_review" },
     );
     const generation = projectGeneration;
-    const held = action === "apply" ? holdReviewedPdfs(p, owner?.id ?? state.activeTabId) : undefined;
+    const held =
+      action === "apply"
+        ? holdReviewedPdfs(p, owner?.id ?? state.activeTabId)
+        : undefined;
     let checkpointToShare: string | null = null;
     set((s) => ({
       error: null,
@@ -206,10 +223,16 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
           ? await proposals.operate(p, action)
           : await proposals.operate(p, action, { paths });
       if (generation !== projectGeneration) return;
-      const accepted = (action === "apply" || action === "save_review") &&
-        !result?.conflicts?.length && !result?.reviewAgain;
-      const revision = accepted && result?.sourceChanged !== false ? ++acceptedRevision : acceptedRevision;
-      const currentPdf = () => generation === projectGeneration && revision === acceptedRevision;
+      const accepted =
+        (action === "apply" || action === "save_review") &&
+        !result?.conflicts?.length &&
+        !result?.reviewAgain;
+      const revision =
+        accepted && result?.sourceChanged !== false
+          ? ++acceptedRevision
+          : acceptedRevision;
+      const currentPdf = () =>
+        generation === projectGeneration && revision === acceptedRevision;
       activity.update("refreshing");
       await get().refreshReview();
       if (generation !== projectGeneration) return;
@@ -240,20 +263,32 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         // must not reload and replace an unsaved editor buffer.
         if (result?.sourceChanged === false) return;
         await doc.refreshFiles();
-        const { compileLatex, loadExistingPdf, resolveCompileTarget, formatCompileError } =
-          await import("@/lib/latex-compiler");
+        const {
+          compileLatex,
+          loadExistingPdf,
+          resolveCompileTarget,
+          formatCompileError,
+        } = await import("@/lib/latex-compiler");
         if (!currentPdf()) return;
         const refreshed = useDocumentStore.getState();
         const target = resolveCompileTarget(
-          refreshed.files.find(f => f.id === refreshed.activeFileId)?.type === "tex"
-            ? refreshed.activeFileId : getCurrentPdfRootId() ?? refreshed.activeFileId,
+          refreshed.files.find((f) => f.id === refreshed.activeFileId)?.type ===
+            "tex"
+            ? refreshed.activeFileId
+            : (getCurrentPdfRootId() ?? refreshed.activeFileId),
           refreshed.files,
         );
         if (target && doc.projectRoot) {
           activity.update("updatingPdf");
           if (result?.reusedBuilds?.includes(target.targetPath)) {
-            const pdf = held?.acceptedBytes(target.targetPath, result.reusedArtifacts?.[target.targetPath])
-              ?? await loadExistingPdf(doc.projectRoot, target.targetPath).catch(() => null);
+            const pdf =
+              held?.acceptedBytes(
+                target.targetPath,
+                result.reusedArtifacts?.[target.targetPath],
+              ) ??
+              (await loadExistingPdf(doc.projectRoot, target.targetPath).catch(
+                () => null,
+              ));
             if (!currentPdf()) return;
             if (pdf) {
               doc.setPdfData(pdf, target.rootId);
@@ -265,7 +300,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
           try {
             const pdf = await compileLatex(doc.projectRoot, target.targetPath);
             if (currentPdf())
-              doc.setPdfData(held?.replacementBytes(target.targetPath, pdf) ?? pdf, target.rootId);
+              doc.setPdfData(
+                held?.replacementBytes(target.targetPath, pdf) ?? pdf,
+                target.rootId,
+              );
           } catch (e) {
             if (currentPdf()) {
               doc.setPdfData(null, target.rootId);
@@ -273,7 +311,8 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
             }
           } finally {
             acceptanceCompiles.delete(activity.id);
-            if (generation === projectGeneration && !acceptanceCompiles.size) doc.setIsCompiling(false);
+            if (generation === projectGeneration && !acceptanceCompiles.size)
+              doc.setIsCompiling(false);
           }
         }
       }
@@ -334,8 +373,14 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       : null;
     // Show local drafts immediately. Discovering sessions and reading transcripts
     // can take longer, and neither operation owns the user's input.
-    const initialTabs = saved?.tabs.map(item => ({ ...tab(), ...item, projectPath: root })) ?? [tab()];
-    const t = initialTabs.find(item => item.id === saved?.activeTabId) ?? initialTabs[0];
+    const initialTabs = saved?.tabs.map((item) => ({
+      ...tab(),
+      ...item,
+      projectPath: root,
+    })) ?? [tab()];
+    const t =
+      initialTabs.find((item) => item.id === saved?.activeTabId) ??
+      initialTabs[0];
     set({
       restoringChats: !!root,
       selectedModel: model ?? saved?.selectedModel ?? DEFAULT_MODEL,
@@ -570,10 +615,20 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       set((s) => ({
         review,
         proposals: pending,
-        tabs: s.tabs.map((t) => t.kind === "review" ? t : pending.some((p) =>
-          p.projectId === id && p.origin === "reviewer" && p.state !== "original" &&
-          (p.chatId === t.id || (!!t.sessionId && p.threadId === t.sessionId)))
-          ? { ...t, kind: "review" as const } : t),
+        tabs: s.tabs.map((t) =>
+          t.kind === "review"
+            ? t
+            : pending.some(
+                  (p) =>
+                    p.projectId === id &&
+                    p.origin === "reviewer" &&
+                    p.state !== "original" &&
+                    (p.chatId === t.id ||
+                      (!!t.sessionId && p.threadId === t.sessionId)),
+                )
+              ? { ...t, kind: "review" as const }
+              : t,
+        ),
         locked:
           review.active ||
           review.changes.length > 0 ||
@@ -615,7 +670,11 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
     const paths = Array.isArray(path) ? path : [path];
     if (!id || !paths.length) return;
     set({ error: null });
-    const activity = beginActivity({ projectPath: get().activeProjectPath }, undo ? "discard" : "apply", { projectWide: true });
+    const activity = beginActivity(
+      { projectPath: get().activeProjectPath },
+      undo ? "discard" : "apply",
+      { projectWide: true },
+    );
     try {
       const result = await backend.review.resolveBatch(
         id,
@@ -674,14 +733,20 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
           .catch(() => {});
         if (get().projectId === id) set({ error: String(e) });
       }
-    } finally { activity.finish(); }
+    } finally {
+      activity.finish();
+    }
   },
   sendPrompt: async (prompt, context) => {
     const state = get();
     const t = state.tabs.find((t) => t.id === state.activeTabId);
-    if (state.restoringChats || !t || t.restoring || submissions.has(t.id)) return;
+    if (state.restoringChats || !t || t.restoring || submissions.has(t.id))
+      return;
     const generation = projectGeneration;
-    const activity = beginActivity({ projectPath: state.activeProjectPath, chatId: t.id }, "preparing");
+    const activity = beginActivity(
+      { projectPath: state.activeProjectPath, chatId: t.id },
+      "preparing",
+    );
     const clearedDraft = t.draft === prompt && prompt.length > 0;
     const messageId = `pending-user-${crypto.randomUUID()}`;
     let accepted = false;
@@ -696,44 +761,86 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       if (settled || !clearedDraft) return;
       settled = true;
       if (generation !== projectGeneration) return;
-      set(s => ({ tabs: s.tabs.map(x => {
-        if (x.id !== t.id) return x;
-        if (accepted) return { ...x, submittedDraft: undefined };
-        const messages = x.messages.map(m => m.id === messageId ? { ...m, status: "failed" } : m);
-        // A newer draft belongs to the user. Keep the failed prompt in history
-        // instead of overwriting it; Up can recall it once the composer is empty.
-        if (x.draft && !messages.some(m => m.id === messageId)) {
-          messages.push({ id: messageId, type: "userMessage", text: prompt, status: "failed" });
-        }
-        return { ...x, submittedDraft: undefined, draft: x.draft || prompt, messages };
-      }) }));
+      set((s) => ({
+        tabs: s.tabs.map((x) => {
+          if (x.id !== t.id) return x;
+          if (accepted) return { ...x, submittedDraft: undefined };
+          const messages = x.messages.map((m) =>
+            m.id === messageId ? { ...m, status: "failed" } : m,
+          );
+          // A newer draft belongs to the user. Keep the failed prompt in history
+          // instead of overwriting it; Up can recall it once the composer is empty.
+          if (x.draft && !messages.some((m) => m.id === messageId)) {
+            messages.push({
+              id: messageId,
+              type: "userMessage",
+              text: prompt,
+              status: "failed",
+            });
+          }
+          return {
+            ...x,
+            submittedDraft: undefined,
+            draft: x.draft || prompt,
+            messages,
+          };
+        }),
+      }));
     };
     if (clearedDraft) {
-      set(s => ({ tabs: s.tabs.map(x => x.id === t.id ? { ...x, draft: "", submittedDraft: prompt } : x) }));
+      set((s) => ({
+        tabs: s.tabs.map((x) =>
+          x.id === t.id ? { ...x, draft: "", submittedDraft: prompt } : x,
+        ),
+      }));
     }
     try {
       try {
         await ensureAgentEvents();
       } catch (e) {
         if (generation !== projectGeneration) return;
-        set(s => ({ error: s.activeTabId === t.id ? String(e) : s.error,
-          tabs: s.tabs.map(x => x.id === t.id ? { ...x, error: String(e) } : x) }));
+        set((s) => ({
+          error: s.activeTabId === t.id ? String(e) : s.error,
+          tabs: s.tabs.map((x) =>
+            x.id === t.id ? { ...x, error: String(e) } : x,
+          ),
+        }));
         return;
       }
-      if (generation !== projectGeneration || get().activeTabId !== t.id) return;
+      if (generation !== projectGeneration || get().activeTabId !== t.id)
+        return;
       if (state.projectId && /(^|[\s(])@[A-Za-z0-9_-]+:/.test(prompt)) {
-        try { await sourceRequest(state.projectId, t.id, "source_reference_check", { prompt }); }
-        catch (e) {
-          if (generation === projectGeneration) set(s => ({
-            error: s.activeTabId === t.id ? String(e) : s.error,
-            tabs: s.tabs.map(x => x.id === t.id ? { ...x, error: String(e) } : x),
-          }));
+        try {
+          await sourceRequest(state.projectId, t.id, "source_reference_check", {
+            prompt,
+          });
+        } catch (e) {
+          if (generation === projectGeneration)
+            set((s) => ({
+              error: s.activeTabId === t.id ? String(e) : s.error,
+              tabs: s.tabs.map((x) =>
+                x.id === t.id ? { ...x, error: String(e) } : x,
+              ),
+            }));
           return;
         }
-        if (generation !== projectGeneration || get().projectId !== state.projectId || get().activeTabId !== t.id) return;
-        const current = get().tabs.find(x => x.id === t.id);
-        if (!current || current.turnId !== t.turnId || current.isStreaming !== t.isStreaming || current.sessionId !== t.sessionId) {
-          set({ error: "This chat changed while checking references. Send the prompt again." });
+        if (
+          generation !== projectGeneration ||
+          get().projectId !== state.projectId ||
+          get().activeTabId !== t.id
+        )
+          return;
+        const current = get().tabs.find((x) => x.id === t.id);
+        if (
+          !current ||
+          current.turnId !== t.turnId ||
+          current.isStreaming !== t.isStreaming ||
+          current.sessionId !== t.sessionId
+        ) {
+          set({
+            error:
+              "This chat changed while checking references. Send the prompt again.",
+          });
           return;
         }
       }
@@ -752,16 +859,20 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
             accepted = true;
             settleDraft();
           } catch (e) {
-            if (generation === projectGeneration) set(s => ({
-              error: s.activeTabId === t.id ? String(e) : s.error,
-              tabs: s.tabs.map(x => x.id === t.id ? { ...x, error: String(e) } : x),
-            }));
+            if (generation === projectGeneration)
+              set((s) => ({
+                error: s.activeTabId === t.id ? String(e) : s.error,
+                tabs: s.tabs.map((x) =>
+                  x.id === t.id ? { ...x, error: String(e) } : x,
+                ),
+              }));
           }
         return;
       }
       if (state.review.active || state.review.changes.length) {
         set({
-          error: "Resolve the legacy project review before starting a proposal.",
+          error:
+            "Resolve the legacy project review before starting a proposal.",
         });
         return;
       }
@@ -794,7 +905,8 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         const text = [
           active ? `[Open file: ${active.relativePath}]` : "",
           ...attachments.map(
-            (a) => `[${a.label}; project file: ${a.filePath}]\n${a.selectedText}`,
+            (a) =>
+              `[${a.label}; project file: ${a.filePath}]\n${a.selectedText}`,
           ),
           prompt,
         ]
@@ -813,7 +925,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
                   ...x,
                   isStreaming: true,
                   error: null,
-                  title: x.sessionId || x.kind === "review" ? x.title : prompt.slice(0, 70),
+                  title:
+                    x.sessionId || x.kind === "review"
+                      ? x.title
+                      : prompt.slice(0, 70),
                   messages: [
                     ...x.messages,
                     {
@@ -852,8 +967,11 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         accepted = true;
         settleDraft();
         if (generation !== projectGeneration) return;
-        if (get().tabs.find(x => x.id === t.id)?.isStreaming)
-          startActivityTurn({ projectPath: state.activeProjectPath, chatId: t.id }, result.turn.id);
+        if (get().tabs.find((x) => x.id === t.id)?.isStreaming)
+          startActivityTurn(
+            { projectPath: state.activeProjectPath, chatId: t.id },
+            result.turn.id,
+          );
         set((s) => ({
           tabs: s.tabs.map((x) =>
             x.id === t.id
@@ -865,7 +983,7 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         settleDraft();
         release();
         if (generation !== projectGeneration) return;
-        const failedTurn = get().tabs.find(x => x.id === t.id)?.turnId;
+        const failedTurn = get().tabs.find((x) => x.id === t.id)?.turnId;
         if (failedTurn) finishActivityTurn(t.id, failedTurn);
         endStoppingActivity(t.id);
         set((s) => ({
@@ -889,7 +1007,9 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       } catch (e) {
         set((s) => ({
           error: s.activeTabId === t.id ? String(e) : s.error,
-          tabs: s.tabs.map((x) => x.id === t.id ? { ...x, error: String(e) } : x),
+          tabs: s.tabs.map((x) =>
+            x.id === t.id ? { ...x, error: String(e) } : x,
+          ),
         }));
       }
     } finally {
@@ -900,62 +1020,88 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
   },
   cancelExecution: async () => {
     const s = get();
-    const t = s.tabs.find(t => t.id === s.activeTabId);
+    const t = s.tabs.find((t) => t.id === s.activeTabId);
     if (!s.projectId || !t?.sessionId || !t.turnId) return;
-    if (useActivityStore.getState().operations.some(o => o.chatId === t.id && o.kind === "stopping")) return;
+    if (
+      useActivityStore
+        .getState()
+        .operations.some((o) => o.chatId === t.id && o.kind === "stopping")
+    )
+      return;
     const generation = projectGeneration;
-    const activity = beginActivity({ projectPath: s.activeProjectPath, chatId: t.id }, "stopping");
+    const activity = beginActivity(
+      { projectPath: s.activeProjectPath, chatId: t.id },
+      "stopping",
+    );
     // Acknowledgement does not mean the turn has stopped. Lifecycle events clear this.
-    try { await backend.agent.control(s.projectId, t.sessionId, t.turnId); }
-    catch (e) {
+    try {
+      await backend.agent.control(s.projectId, t.sessionId, t.turnId);
+    } catch (e) {
       activity.finish();
-      if (generation === projectGeneration && get().tabs.find(x => x.id === t.id)?.turnId === t.turnId)
-        set(current => ({ error: current.activeTabId === t.id ? String(e) : current.error,
-          tabs: current.tabs.map(x => x.id === t.id ? { ...x, error: String(e) } : x) }));
+      if (
+        generation === projectGeneration &&
+        get().tabs.find((x) => x.id === t.id)?.turnId === t.turnId
+      )
+        set((current) => ({
+          error: current.activeTabId === t.id ? String(e) : current.error,
+          tabs: current.tabs.map((x) =>
+            x.id === t.id ? { ...x, error: String(e) } : x,
+          ),
+        }));
     }
   },
   resumeSession: async (id, title) => {
     if (get().restoringChats) return;
-    const activity = beginActivity({ projectPath: get().activeProjectPath }, "restoring");
+    const activity = beginActivity(
+      { projectPath: get().activeProjectPath },
+      "restoring",
+    );
     try {
-    await ensureAgentEvents();
-    const root = useDocumentStore.getState().projectRoot;
-    if (!root) return;
-    const existing = get().tabs.find((t) => t.sessionId === id);
-    if (existing) {
-      get().setActiveTab(existing.id);
-      return;
-    }
-    const p = await backend.projects.register(root);
-    const result = await backend.agent.thread(p.id, id, "read");
-    const t = tab();
-    t.sessionId = id;
-    t.title = title || "Chat";
-    t.projectPath = root;
-    t.messages = (result.thread?.turns ?? []).flatMap((turn: any) =>
-      (turn.items ?? []).map((item: any) => { const mapped = toItem(item); return mapped.type === "proposedPlan" ? { ...mapped, status: turn.status } : mapped; }),
-    );
-    set((s) => ({
-      projectId: p.id,
-      tabs: [...s.tabs, t],
-      activeTabId: t.id,
-      error: null,
-      isStreaming: false,
-    }));
-    await get().refreshReview();
-    const pending = get().proposals.find(
-      (p) => p.threadId === id && ["running", "repairing"].includes(p.state),
-    );
-    if (pending)
+      await ensureAgentEvents();
+      const root = useDocumentStore.getState().projectRoot;
+      if (!root) return;
+      const existing = get().tabs.find((t) => t.sessionId === id);
+      if (existing) {
+        get().setActiveTab(existing.id);
+        return;
+      }
+      const p = await backend.projects.register(root);
+      const result = await backend.agent.thread(p.id, id, "read");
+      const t = tab();
+      t.sessionId = id;
+      t.title = title || "Chat";
+      t.projectPath = root;
+      t.messages = (result.thread?.turns ?? []).flatMap((turn: any) =>
+        (turn.items ?? []).map((item: any) => {
+          const mapped = toItem(item);
+          return mapped.type === "proposedPlan"
+            ? { ...mapped, status: turn.status }
+            : mapped;
+        }),
+      );
       set((s) => ({
-        tabs: s.tabs.map((x) =>
-          x.id === t.id
-            ? { ...x, isStreaming: true, turnId: pending.turnId ?? null }
-            : x,
-        ),
-        isStreaming: s.activeTabId === t.id || s.isStreaming,
+        projectId: p.id,
+        tabs: [...s.tabs, t],
+        activeTabId: t.id,
+        error: null,
+        isStreaming: false,
       }));
-    } finally { activity.finish(); }
+      await get().refreshReview();
+      const pending = get().proposals.find(
+        (p) => p.threadId === id && ["running", "repairing"].includes(p.state),
+      );
+      if (pending)
+        set((s) => ({
+          tabs: s.tabs.map((x) =>
+            x.id === t.id
+              ? { ...x, isStreaming: true, turnId: pending.turnId ?? null }
+              : x,
+          ),
+          isStreaming: s.activeTabId === t.id || s.isStreaming,
+        }));
+    } finally {
+      activity.finish();
+    }
   },
   respond: async (r, result) => {
     if (r.id === undefined) return;
@@ -1018,7 +1164,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
     }
     if (e.method === "turn/started") {
       endStoppingActivity(t.id);
-      startActivityTurn({ projectPath: get().activeProjectPath, chatId: t.id }, p.turn.id);
+      startActivityTurn(
+        { projectPath: get().activeProjectPath, chatId: t.id },
+        p.turn.id,
+      );
       set((s) => ({
         tabs: s.tabs.map((x) =>
           x.id === t.id ? { ...x, turnId: p.turn.id, isStreaming: true } : x,
@@ -1028,7 +1177,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
     if (e.method === "item/started" || e.method === "item/completed") {
       const item = toItem(p.item);
       if (t.isStreaming && t.turnId && (!p.turnId || p.turnId === t.turnId)) {
-        startActivityTurn({ projectPath: get().activeProjectPath, chatId: t.id }, t.turnId);
+        startActivityTurn(
+          { projectPath: get().activeProjectPath, chatId: t.id },
+          t.turnId,
+        );
         updateActivityItem(t.id, t.turnId, item, e.method === "item/started");
       }
       set((s) => ({
@@ -1043,11 +1195,14 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       }));
     }
     if (e.method.endsWith("/delta")) {
-      const type = e.method === "item/plan/delta" ? "proposedPlan" : e.method.includes("reasoning")
-        ? "reasoning"
-        : e.method.includes("command")
-          ? "commandExecution"
-          : "agentMessage";
+      const type =
+        e.method === "item/plan/delta"
+          ? "proposedPlan"
+          : e.method.includes("reasoning")
+            ? "reasoning"
+            : e.method.includes("command")
+              ? "commandExecution"
+              : "agentMessage";
       const key = JSON.stringify([t.id, p.itemId]);
       const buffered = deltas.get(key);
       if (buffered) buffered.item.text += p.delta ?? "";
@@ -1084,7 +1239,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       if (t.turnId && completedTurn !== t.turnId) return;
       if (completedTurn) finishActivityTurn(t.id, completedTurn);
       endStoppingActivity(t.id);
-      const activity = beginActivity({ projectPath: get().activeProjectPath, chatId: t.id }, "reviewing");
+      const activity = beginActivity(
+        { projectPath: get().activeProjectPath, chatId: t.id },
+        "reviewing",
+      );
       const generation = projectGeneration;
       const error = p.turn.error?.message ?? null;
       set((s) => ({
@@ -1092,7 +1250,22 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         error: s.activeTabId === t.id ? error : s.error,
         requests: s.requests.filter((r) => r.params?.threadId !== p.threadId),
         tabs: s.tabs.map((x) =>
-          x.id === t.id ? { ...x, isStreaming: false, error, messages: x.messages.map(m => m.type === "proposedPlan" && m.status !== "completed" ? { ...m, status: p.turn.status ?? (error ? "failed" : "completed") } : m) } : x,
+          x.id === t.id
+            ? {
+                ...x,
+                isStreaming: false,
+                error,
+                messages: x.messages.map((m) =>
+                  m.type === "proposedPlan" && m.status !== "completed"
+                    ? {
+                        ...m,
+                        status:
+                          p.turn.status ?? (error ? "failed" : "completed"),
+                      }
+                    : m,
+                ),
+              }
+            : x,
         ),
       }));
       void get()
@@ -1102,13 +1275,18 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
           const doc = useDocumentStore.getState();
           await doc.refreshFiles();
         })
-        .catch((e) => { if (generation === projectGeneration) set({ error: String(e) }); })
+        .catch((e) => {
+          if (generation === projectGeneration) set({ error: String(e) });
+        })
         .finally(() => activity.finish());
     }
   },
 }));
 function toItem(item: any): ChatItem {
-  const text = item.text ?? item.aggregatedOutput ?? item.command ??
+  const text =
+    item.text ??
+    item.aggregatedOutput ??
+    item.command ??
     item.content?.map((x: any) => x.text ?? "").join("\n") ??
     JSON.stringify(item.changes ?? item.summary ?? item, null, 2);
   return {
@@ -1119,7 +1297,10 @@ function toItem(item: any): ChatItem {
     ...(!["agentMessage", "userMessage", "reasoning"].includes(item.type)
       ? { activity: item }
       : {}),
-    text: item.type === "userMessage" ? repairPromptSummary(sourcePromptText(text)) : text,
+    text:
+      item.type === "userMessage"
+        ? repairPromptSummary(sourcePromptText(text))
+        : text,
   };
 }
 let subscription: Promise<void> | null = null;
@@ -1175,16 +1356,24 @@ function chatTabsSnapshot(state: ChatState) {
   if (!state.activeProjectPath) return null;
   // Before registration, only persist real work. An empty placeholder must
   // never displace the newest session lookup on a project's first opening.
-  if (!state.projectId && (!state.restoringChats ||
-    !state.tabs.some(t => t.projectPath || t.draft))) return null;
+  if (
+    !state.projectId &&
+    (!state.restoringChats || !state.tabs.some((t) => t.projectPath || t.draft))
+  )
+    return null;
   return {
     root: state.chatStorageKey ?? state.activeProjectPath,
     saved: {
       activeTabId: state.activeTabId,
       selectedModel: state.selectedModel,
       effortLevel: state.effortLevel,
-      tabs: state.tabs.map(t => ({
-        id: t.id, title: t.title, sessionId: t.sessionId, draft: savedDraft(t), mode: t.mode, kind: t.kind,
+      tabs: state.tabs.map((t) => ({
+        id: t.id,
+        title: t.title,
+        sessionId: t.sessionId,
+        draft: savedDraft(t),
+        mode: t.mode,
+        kind: t.kind,
       })),
     },
   };
@@ -1201,7 +1390,11 @@ function flushQueuedChatTabs() {
   if (queued) writeChatTabs(queued.root, queued.saved);
 }
 function tryFlushQueuedChatTabs() {
-  try { flushQueuedChatTabs(); } catch { /* Explicit saves report storage failures. */ }
+  try {
+    flushQueuedChatTabs();
+  } catch {
+    /* Explicit saves report storage failures. */
+  }
 }
 // Called before installing an update as well as by normal identity/preferences saves.
 export function persistChatTabs() {
@@ -1232,18 +1425,39 @@ useAgentChatStore.subscribe((state, previous) => {
       /* Storage may be unavailable. */
     }
   }
-  const metadataChanged = ownerChanged || state.restoringChats !== previous.restoringChats ||
+  const metadataChanged =
+    ownerChanged ||
+    state.restoringChats !== previous.restoringChats ||
     state.selectedModel !== previous.selectedModel ||
-    state.effortLevel !== previous.effortLevel || state.tabs.length !== previous.tabs.length ||
+    state.effortLevel !== previous.effortLevel ||
+    state.tabs.length !== previous.tabs.length ||
     state.tabs.some((t, i) => {
       const old = previous.tabs[i];
-      return t.id !== old.id || t.title !== old.title || t.sessionId !== old.sessionId || t.mode !== old.mode || t.kind !== old.kind || t.submittedDraft !== old.submittedDraft;
+      return (
+        t.id !== old.id ||
+        t.title !== old.title ||
+        t.sessionId !== old.sessionId ||
+        t.mode !== old.mode ||
+        t.kind !== old.kind ||
+        t.submittedDraft !== old.submittedDraft
+      );
     });
   if (metadataChanged) {
-    try { persistChatTabs(); } catch { /* Automatic persistence is best effort. */ }
+    try {
+      persistChatTabs();
+    } catch {
+      /* Automatic persistence is best effort. */
+    }
     return;
   }
-  if (state.activeTabId === previous.activeTabId && (state.tabs === previous.tabs || !state.tabs.some((t, i) => savedDraft(t) !== savedDraft(previous.tabs[i])))) return;
+  if (
+    state.activeTabId === previous.activeTabId &&
+    (state.tabs === previous.tabs ||
+      !state.tabs.some(
+        (t, i) => savedDraft(t) !== savedDraft(previous.tabs[i]),
+      ))
+  )
+    return;
   const snapshot = chatTabsSnapshot(state);
   if (!snapshot) return;
   queuedTabs = snapshot;

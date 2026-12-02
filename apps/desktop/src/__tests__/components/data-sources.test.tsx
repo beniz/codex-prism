@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { DataSources } from "@/components/data-sources";
 import { openSourceSettings } from "@/lib/data-sources";
-vi.mock("@/lib/data-sources", () => ({
+vi.mock("@/lib/data-sources", async (original) => ({
+  ...await original<typeof import("@/lib/data-sources")>(),
   getProjectSettings: vi.fn(async () => ({ sources: [{ id: "one", name: "Reachable", path: "/data/one" }, { id: "two", name: "Missing", path: "/data/two" }] })),
   getSourceStatus: vi.fn(async () => [{ id: "one", reachable: true, error: null }, { id: "two", reachable: false, error: "Directory does not exist" }]),
   openSourceSettings: vi.fn(),

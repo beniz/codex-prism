@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { ProjectInstructions } from "@/components/agent-chat/project-instructions";
 import { saveProjectSettings } from "@/lib/data-sources";
-vi.mock("@/lib/data-sources", () => ({
+vi.mock("@/lib/data-sources", async (original) => ({
+  ...await original<typeof import("@/lib/data-sources")>(),
   getProjectSettings: vi.fn(async () => ({ revision: 0, instructions: "Use the paper", sources: [] })),
   saveProjectSettings: vi.fn(async (_id: string, settings: unknown) => settings),
 }));

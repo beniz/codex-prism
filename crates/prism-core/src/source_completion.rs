@@ -214,6 +214,11 @@ pub(crate) fn augment(settings: &Settings, root: &Path, prompt: &str) -> Result<
                 .iter()
                 .find(|s| s.id == key)
                 .ok_or("Source removed")?;
+            if crate::url_sources::kind(&source.kind) {
+                if !whole_source { return Err("Select the whole URL source".into()); }
+                resolved.push(json!({"reference":reference,"sourceId":source.id,"sourceKind":source.kind,"url":source.path,"instruction":"Use url_request to consult this source."}));
+                continue;
+            }
             if source.connection_id.is_some() {
                 let remote_path = if whole_source {
                     source.path.clone()
@@ -360,6 +365,7 @@ pub(crate) async fn service(
             .iter()
             .find(|s| s.id == key)
             .ok_or("Unknown source")?;
+        if crate::url_sources::kind(&source.kind) { return Ok(json!({"entries":[],"revision":settings.revision,"generation":generation})); }
         if let Some(connection) = &source.connection_id {
             let _permit = permit;
             let profile = settings

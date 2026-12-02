@@ -50,6 +50,7 @@ struct Scope {
     settings: Settings,
     workspace: PathBuf,
     cancel: watch::Receiver<bool>,
+    responses: Arc<Mutex<HashMap<String, (String, Vec<u8>)>>>,
     scratch_connections: Arc<Mutex<HashSet<String>>>,
 }
 impl Scope {
@@ -101,6 +102,7 @@ pub(crate) async fn start(
         settings,
         workspace,
         cancel: receiver.clone(),
+        responses: Default::default(),
         scratch_connections: Default::default(),
     };
     let capability = token.clone();
@@ -294,6 +296,8 @@ async fn cancelled(receiver: &mut watch::Receiver<bool>) {
 }
 fn tools() -> Value {
     json!({"tools":[
+        {"name":"url_request","description":"Read a registered URL or query a Service API. Use relative endpoints with optional query string. Inspect the preview or import the exact bytes.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"method":{"enum":["GET","POST"]},"endpoint":{"type":"string"},"body":{}},"required":["sourceId"],"additionalProperties":false}},
+        {"name":"url_import","description":"Save a fetched response into this proposal without overwriting files.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"handle":{"type":"string"},"destination":{"type":"string"}},"required":["sourceId","handle","destination"],"additionalProperties":false}},
         {"name":"remote_research","description":"Ask a dedicated remote Codex agent to inspect a registered SSH data source or compute results. The agent must not modify sources. Returns a cited summary and temporary scratch artifact paths. Import needed artifacts in this turn; does not edit the local document.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"prompt":{"type":"string"}},"required":["sourceId","prompt"],"additionalProperties":false}},
         {"name":"remote_import","description":"Copy a remote source file or returned scratch artifact into this chat's local proposal. Maximum 8 MiB, no overwrites. Use project-relative LaTeX paths afterwards.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"path":{"type":"string"},"destination":{"type":"string"}},"required":["sourceId","path","destination"],"additionalProperties":false}}
     ]})
@@ -347,6 +351,55 @@ async fn tool(scope: &Scope, params: &Value) -> Result<Value, String> {
         .iter()
         .find(|s| Some(s.id.as_str()) == args["sourceId"].as_str())
         .ok_or("Unknown data source")?;
+    if crate::url_sources::kind(&source.kind) {
+        scope.current()?;
+        match params["name"].as_str() {
+            Some("url_request") => {
+                let mut response =
+                    crate::url_sources::request(&source.kind, &source.path, args).await?;
+                let status = response.status().as_u16();
+                let media = response
+                    .headers()
+                    .get("content-type")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned();
+                let mut bytes = Vec::new();
+                while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+                    if bytes.len() + chunk.len() > MAX_IMPORT {
+                        return Err("Response exceeds 8 MiB".into());
+                    }
+                    bytes.extend(chunk);
+                }
+                scope.current()?;
+                let preview = std::str::from_utf8(&bytes)
+                    .ok()
+                    .map(|s| s.chars().take(8000).collect::<String>());
+                let handle = uuid::Uuid::new_v4().to_string();
+                let result = json!({"status":status,"mediaType":media,"handle":handle,"preview":preview,"bytes":bytes.len(),"retrievedAt":chrono::Utc::now().to_rfc3339()});
+                let mut cache = scope.responses.lock().map_err(|e| e.to_string())?;
+                if cache.len() >= 128
+                    || bytes.len() + cache.values().map(|(_, b)| b.len()).sum::<usize>()
+                        > 32 * 1024 * 1024
+                {
+                    return Err("Turn response cache is full".into());
+                }
+                cache.insert(handle, (source.id.clone(), bytes));
+                return Ok(result);
+            }
+            Some("url_import") => {
+                let destination = args["destination"].as_str().ok_or("Missing destination")?;
+                let cache = scope.responses.lock().map_err(|e| e.to_string())?;
+                let (_, bytes) = cache
+                    .get(args["handle"].as_str().ok_or("Missing handle")?)
+                    .filter(|(id, _)| id == &source.id)
+                    .ok_or("Unknown response handle")?;
+                import_file(&scope.workspace, destination, bytes)?;
+                return Ok(json!({"path":destination,"bytes":bytes.len()}));
+            }
+            _ => return Err("Choose a URL tool for this source".into()),
+        }
+    }
     let profile = scope
         .settings
         .connections
@@ -695,6 +748,111 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn url_metrics_survive_keep_and_compile_offline() {
+        let (temp, app) = crate::test_backend();
+        let document = temp.path().join("paper");
+        std::fs::create_dir(&document).unwrap();
+        std::fs::write(document.join("main.tex"), "draft").unwrap();
+        let project =
+            crate::projects::project_register(app.clone(), document.to_string_lossy().into())
+                .unwrap();
+        crate::history::workflow::initialize(&document.to_string_lossy(), None).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let path = format!("http://{}/metrics", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut reader = BufReader::new(&mut socket);
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).await.unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nContent-Length: 4\r\n\r\n4,12",
+                )
+                .await
+                .unwrap();
+        });
+        let mut settings = crate::data_sources::settings(&app, &project.id, None).unwrap();
+        let id = uuid::Uuid::new_v4().to_string();
+        settings.sources.push(crate::data_sources::Source {
+            id: id.clone(),
+            name: "training".into(),
+            kind: "http".into(),
+            path,
+            connection_id: None,
+        });
+        let settings = crate::data_sources::settings(&app, &project.id, Some(settings)).unwrap();
+        let proposal =
+            crate::proposals::begin_for_chat(&app, &project.id, None, None, Some("paper".into()))
+                .unwrap();
+        let workspace = crate::proposals::root(&app, &proposal).unwrap();
+        let (_tx, cancel) = watch::channel(false);
+        let scope = Scope {
+            app: app.clone(),
+            proposal: proposal.clone(),
+            settings,
+            workspace: workspace.clone(),
+            cancel,
+            responses: Default::default(),
+            scratch_connections: Default::default(),
+        };
+        let result = tool(
+            &scope,
+            &json!({"name":"url_request","arguments":{"sourceId":id}}),
+        )
+        .await
+        .unwrap();
+        server.await.unwrap(); // Import and build after the server exits.
+        let import = json!({"name":"url_import","arguments":{"sourceId":id,"handle":result["handle"],"destination":"figures/metrics.csv"}});
+        tool(&scope, &import).await.unwrap();
+        assert!(tool(&scope, &import).await.is_err());
+        let data = std::fs::read_to_string(workspace.join("figures/metrics.csv")).unwrap();
+        assert_eq!(data, "4,12");
+        std::fs::write(
+            workspace.join("figures/plot.tex"),
+            format!(r"\begin{{picture}}(30,30)\put({data}){{\circle*{{2}}}}\end{{picture}}"),
+        )
+        .unwrap();
+        std::fs::write(
+            workspace.join("main.tex"),
+            r"\documentclass{article}\begin{document}\input{figures/plot}\end{document}",
+        )
+        .unwrap();
+        crate::proposals::finish(&app, &proposal.id, false).unwrap();
+        assert!(tool(&scope, &import).await.is_err());
+        let ready = crate::proposals::all(&app, &project.id)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == proposal.id)
+            .unwrap();
+        crate::proposals::service(
+            &app,
+            &project.id,
+            "proposal_apply",
+            json!({"proposalId":ready.id,"generation":ready.generation}),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(document.join("figures/metrics.csv")).unwrap(),
+            b"4,12"
+        );
+        if let Ok(engine) = which::which("pdflatex") {
+            assert!(std::process::Command::new(engine)
+                .current_dir(&document)
+                .args(["-halt-on-error", "-interaction=batchmode", "main.tex"])
+                .output()
+                .unwrap()
+                .status
+                .success());
+            assert!(document.join("main.pdf").is_file());
+        }
+    }
+
+    #[tokio::test]
     async fn capabilities_are_revoked_independently_and_stale_proposals_rejected() {
         let (temp, app) = crate::test_backend();
         let document = temp.path().join("document");
@@ -778,6 +936,7 @@ mod tests {
             settings: Settings::default(),
             workspace: crate::proposals::root(&app, &b).unwrap(),
             cancel,
+            responses: Default::default(),
             scratch_connections: Default::default(),
         };
         assert!(scope.current().is_ok());
@@ -806,6 +965,7 @@ mod tests {
             proposal,
             settings: Default::default(),
             cancel: receiver,
+            responses: Default::default(),
             scratch_connections: Default::default(),
         };
         let (mut remote, mut server) = Remote::fixture().await;
@@ -1040,6 +1200,7 @@ mod tests {
             },
             workspace: workspace.clone(),
             cancel: receiver,
+            responses: Default::default(),
             scratch_connections: Default::default(),
         };
         let result = tool(&scope, &json!({"name":"remote_research","arguments":{"sourceId":source.id,"prompt":"Read data.csv in the registered source, compute the sum of its numeric values, and write result.txt in your scratch working directory containing just 5 and a newline. Return the absolute output path. Do not edit the input. Do not ask questions."}})).await;

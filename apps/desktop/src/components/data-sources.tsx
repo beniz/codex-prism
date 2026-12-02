@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
 import { DatabaseIcon, RefreshCwIcon, ServerIcon } from "lucide-react";
-import { getProjectSettings, getSourceStatus, openSourceSettings, type DataSource, type SourceStatus } from "@/lib/data-sources";
+import { isUrlSource, lastUrlCheck, getProjectSettings, getSourceStatus, openSourceSettings, type DataSource, type SourceStatus } from "@/lib/data-sources";
 export function DataSources({ projectId }: { projectId: string }) {
   const [sources, setSources] = useState<DataSource[]>([]);
   const [statuses, setStatuses] = useState<SourceStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [, refreshUrlChecks] = useState(0);
+  useEffect(() => {
+    const update = () => refreshUrlChecks(n => n+1);
+    window.addEventListener("prism-url-tested", update);
+    return () => window.removeEventListener("prism-url-tested",update);
+  }, []);
   useEffect(() => {
     let alive = true, busy = false, pending = false;
     const refresh = async () => {
@@ -44,8 +50,9 @@ export function DataSources({ projectId }: { projectId: string }) {
       return <button className="flex w-full items-center gap-2 rounded p-1 text-left hover:bg-sidebar-accent" onClick={() => openSourceSettings(projectId)} title={error ?? (checked ? `${ready} of ${files.length} files available` : "Checking files…")}><span className={`size-1.5 shrink-0 rounded-full ${color}`} />Files · {files.length}</button>;
     })()}
     {sources.filter(source => source.kind !== "file").map(source => {
-      const status = statuses.find(s => s.id === source.id);
-      const explanation = error ?? (status ? status.reachable ? source.connectionId ? "Remote server and directory are reachable" : "Directory is reachable" : status.error : "Checking directory…");
+      const check = lastUrlCheck(source);
+      const status = check ? {...check,error:check.message} : statuses.find(s => s.id === source.id);
+      const explanation = isUrlSource(source) ? check?.message ?? "Connection untested" : error ?? (status ? status.reachable ? source.connectionId ? "Remote server and directory are reachable" : "Directory is reachable" : status.error : "Checking directory…");
       return <button key={source.id} className="flex w-full items-center gap-2 rounded p-1 text-left hover:bg-sidebar-accent" onClick={() => openSourceSettings(projectId)} title={`${source.path}\n${explanation}`} aria-label={`${source.name}: ${explanation}`}>
         <span className={`size-1.5 shrink-0 rounded-full ${error || status && !status.reachable ? "bg-red-500" : status?.reachable ? "bg-green-500" : "bg-muted-foreground"}`} />{source.connectionId && <ServerIcon className="size-3 shrink-0 text-muted-foreground" aria-label="SSH source" />}<span className="truncate">{source.name}</span>
       </button>;

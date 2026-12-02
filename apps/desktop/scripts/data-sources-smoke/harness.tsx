@@ -10,6 +10,7 @@ let settings: ProjectSettings = { revision: 0, instructions: "", sources: [] };
   if (command !== "project_service") return [];
   if (args.operation === "settings_get") return structuredClone(settings);
   if (args.operation === "settings_set") { settings = { ...args.args, sources: [...args.args.sources, ...(args.args.pendingImports ?? []).map((f: any) => ({ id: crypto.randomUUID(), name: "paper.txt", kind: "file", path: f.destination }))], pendingImports: [], revision: settings.revision + 1 }; return structuredClone(settings); }
+  if (args.operation === "url_source_test") return { status: 200 };
   if (args.operation === "source_test") return { reachable: true };
   if (args.operation === "sources_status") return settings.sources.map(s => ({ id: s.id, reachable: true, error: null }));
   throw new Error(`Unexpected operation ${args.operation}`);
@@ -49,5 +50,9 @@ async function edit(label: string, value: string) {
   if (document.querySelector<HTMLInputElement>('[aria-label="SSH host"]')?.value !== "fixture-host") throw new Error("Connection was not retained");
   await click("Remove connection"); await click("Save");
   if (settings.sources.length !== 2 || settings.connections?.length) throw new Error("Connection removal left stale sources");
+  document.querySelector<HTMLButtonElement>('[aria-label="Project settings"]')!.click(); await pause();
+  await click("Add URL"); await edit("Source URL", "http://localhost:8097/");
+  await click("Test connection"); await click("Save");
+  await waitFor(() => !!document.querySelector('button[title^="http://localhost:8097/"] .bg-green-500'));
   return { ok: true, checks: ["creation editor", "file import", "grouped file availability", "project settings", "SSH connection and directory", "test feedback", "sidebar availability", "reopen", "remove"] };
 };

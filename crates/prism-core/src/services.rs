@@ -41,6 +41,11 @@ pub(crate) async fn project_service(
         if result[0]["reachable"] != true { return Err(result[0]["error"].as_str().unwrap_or("Directory unavailable").into()); }
         return Ok(json!({"reachable":true}));
     }
+    if operation == "url_source_test" {
+        let kind = args["kind"].as_str().filter(|s|crate::url_sources::kind(s)).ok_or("Invalid connector")?;
+        let response = crate::url_sources::request(kind,args["path"].as_str().ok_or("Missing URL")?,&Value::Null).await?;
+        return Ok(json!({"status":response.status().as_u16()}));
+    }
     if operation == "source_test" {
         if !project_id.is_empty() { projects::get(&app, &project_id)?; }
         let connection = serde_json::from_value(args["connection"].clone()).map_err(|e| e.to_string())?;
