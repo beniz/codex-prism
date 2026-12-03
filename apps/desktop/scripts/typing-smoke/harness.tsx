@@ -51,12 +51,13 @@ useDocumentStore.setState({
   refreshFiles: async () => {},
 });
 useSettingsStore.setState({ autoRecompile: false, visualChangeReports: false });
-const withPdf = new URLSearchParams(location.search).has("pdf");
+const searchSmoke = new URLSearchParams(location.search).has("search");
+const withPdf = searchSmoke || new URLSearchParams(location.search).has("pdf");
 if (withPdf)
   useDocumentStore
     .getState()
     .setPdfData(
-      new Uint8Array(await (await fetch("./fixture.pdf")).arrayBuffer()),
+      new Uint8Array(await (await fetch(searchSmoke ? "/examples/paper-standard/main.pdf" : "./fixture.pdf")).arrayBuffer()),
       "main.tex",
     );
 const renders: Record<string, number[]> = {};
@@ -202,4 +203,35 @@ createRoot(document.getElementById("root")!).render(
     peakRasterMiB: Math.round((peakPixels * 4) / 1024 / 1024),
     offscreenReleased: true,
   };
+};
+
+(window as any).typingSmoke.search = async () => {
+  const view = EditorView.findFromDOM(document.querySelector(".cm-editor")!)!;
+  const shortcut = (key: string, shiftKey = false) => document.activeElement?.dispatchEvent(
+    new KeyboardEvent("keydown", {key, shiftKey, ctrlKey: !/Mac/.test(navigator.platform),
+      metaKey: /Mac/.test(navigator.platform), bubbles:true, cancelable:true}),
+  );
+  view.focus();
+  shortcut("f");
+  if (!document.activeElement?.hasAttribute("main-field")) throw new Error("Find did not focus its field");
+  shortcut("F", true);
+  if (!document.activeElement?.hasAttribute("data-replacement")) throw new Error("Replace did not focus its field");
+  const field = view.dom.querySelector<HTMLInputElement>("[main-field]")!;
+  field.value = "ordinary prose";
+  field.dispatchEvent(new Event("input"));
+  const status = view.dom.querySelector('[role="status"]')!;
+  const deadline = performance.now() + 5000;
+  while (!status.textContent?.includes("3600") && performance.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 50));
+  if (!status.textContent?.includes("3600")) throw new Error("Wrong count in large document");
+  (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", {key:"Escape",bubbles:true}));
+  if (document.activeElement !== view.contentDOM || view.dom.querySelector("[main-field]")) throw new Error("Escape did not restore editor focus: " + document.activeElement?.outerHTML.slice(0,200));
+  const pdfPane = document.querySelector<HTMLElement>(".mupdf-page")?.closest<HTMLElement>("[tabindex='-1']");
+  if (!pdfPane) throw new Error("Missing PDF pane");
+  pdfPane.focus();
+  shortcut("f");
+  await new Promise(resolve => setTimeout(resolve, 50));
+  if (document.activeElement?.getAttribute("aria-label") !== "Find in PDF" || view.dom.querySelector("[main-field]"))
+    throw new Error("PDF Find shortcut routed to the wrong pane");
+  return {search:true};
 };
