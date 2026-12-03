@@ -4,6 +4,7 @@ mod api;
 mod codex;
 mod collaboration;
 mod data_sources;
+mod url_sources;
 mod source_completion;
 mod remote_sources;
 pub mod source_mcp;
