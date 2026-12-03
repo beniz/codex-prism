@@ -28,3 +28,5 @@ jumps between the first, middle, and last PDF pages. It verifies per-page bitmap
 limits, offscreen canvas release, and rendering again when returning to a page.
 
 Use `--search` to exercise source Find and Replace, focus restoration, and PDF Find with the bundled sample paper.
+
+Use `--math` to hover over source math with GTK pointer events, edit the equation, toggle previews, and check that selection and PDF scroll remain stable.

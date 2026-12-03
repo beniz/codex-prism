@@ -52,15 +52,16 @@ useDocumentStore.setState({
   saveAllFiles: async () => {},
   refreshFiles: async () => {},
 });
-useSettingsStore.setState({ autoRecompile: false, visualChangeReports: false });
+useSettingsStore.setState({ mathPreview: true, autoRecompile: false, visualChangeReports: false });
 const searchSmoke = new URLSearchParams(location.search).has("search");
 if (searchSmoke) useAgentSetupStore.setState({status:"ready",checkStatus:async () => {}});
-const withPdf = searchSmoke || new URLSearchParams(location.search).has("pdf");
+const mathSmoke = new URLSearchParams(location.search).has("math");
+const withPdf = mathSmoke || searchSmoke || new URLSearchParams(location.search).has("pdf");
 if (withPdf)
   useDocumentStore
     .getState()
     .setPdfData(
-      new Uint8Array(await (await fetch(searchSmoke ? "/examples/paper-standard/main.pdf" : "./fixture.pdf")).arrayBuffer()),
+      new Uint8Array(await (await fetch(mathSmoke || searchSmoke ? "/examples/paper-standard/main.pdf" : "./fixture.pdf")).arrayBuffer()),
       "main.tex",
     );
 const renders: Record<string, number[]> = {};
@@ -262,4 +263,43 @@ createRoot(document.getElementById("root")!).render(
   if (document.activeElement?.getAttribute("aria-label") !== "Find in PDF" || view.dom.querySelector("[main-field]"))
     throw new Error("PDF Find shortcut routed to the wrong pane");
   return {search:true};
+};
+
+(window as any).typingSmoke.math = async () => {
+  const view = EditorView.findFromDOM(document.querySelector(".cm-editor")!)!;
+  const pos = view.state.doc.toString().indexOf("$x^2$") + 1;
+  let phase="opening the PDF";
+  const wait = async (test: () => boolean) => {
+    const end = performance.now()+5000;
+    while (!test()) {
+      if (performance.now()>end) throw new Error(`Timed out ${phase}`);
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+  };
+  await wait(()=>!!document.querySelector(".mupdf-page"));
+  const pdf = document.querySelector(".mupdf-page")!.closest<HTMLElement>("[tabindex='-1']")!;
+  const scroll = pdf.scrollTop, selection=view.state.selection;
+  async function hover() {
+    const rect = view.coordsAtPos(pos)!;
+    (window as any).webkit.messageHandlers.mathPointer.postMessage(JSON.stringify([rect.left+2,(rect.top+rect.bottom)/2]));
+  }
+  phase = "previewing original math";
+  await hover();
+  await wait(()=>document.querySelector(".math-hover-preview annotation")?.textContent === "x^2");
+  if (pdf.scrollTop !== scroll || !view.state.selection.eq(selection)) throw new Error("Hover moved the document");
+  view.dispatch({changes:{from:pos,to:pos+3,insert:"y+1"}});
+  await wait(()=>!document.querySelector(".math-hover-preview"));
+  phase = "previewing edited math";
+  await hover();
+  await wait(()=>document.querySelector(".math-hover-preview annotation")?.textContent === "y+1");
+  useSettingsStore.getState().setMathPreview(false);
+  await wait(()=>!document.querySelector(".math-hover-preview"));
+  phase = "re-enabling math previews";
+  useSettingsStore.getState().setMathPreview(true);
+  await new Promise(resolve=>setTimeout(resolve,50));
+  await hover();
+  await wait(()=>!!document.querySelector(".math-hover-preview .katex"));
+  document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+  await wait(()=>!document.querySelector(".math-hover-preview"));
+  return {math:true};
 };

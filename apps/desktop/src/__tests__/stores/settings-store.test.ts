@@ -23,6 +23,7 @@ for (const compilerBackend of ["tectonic", "texlive"]) {
       incrementalCompilation: true,
       autoRecompile: true,
       vimMode: true,
+      mathPreview: true,
       editorFontSize: 14,
       visualChangeReports: false,
     });
@@ -63,4 +64,13 @@ it("remembers Ask me across sessions", async () => {
   localStorage.setItem("codex-prism-settings", saved);
   await useSettingsStore.persist.rehydrate();
   expect(useSettingsStore.getState().autoReviewApprovals).toBe(false);
+});
+
+it("remembers disabled math previews across sessions", async () => {
+  useSettingsStore.getState().setMathPreview(false);
+  const saved = localStorage.getItem("codex-prism-settings")!;
+  useSettingsStore.setState({mathPreview:true});
+  localStorage.setItem("codex-prism-settings", saved);
+  await useSettingsStore.persist.rehydrate();
+  expect(useSettingsStore.getState().mathPreview).toBe(false);
 });
