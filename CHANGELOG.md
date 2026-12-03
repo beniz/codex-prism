@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Hover over math in the LaTeX editor to preview it as you write. Toggle this in Settings → Editor.
+
 - Open Keyboard shortcuts beside the GitHub icon in either sidebar footer for platform-specific keys and focus hints.
 
 - Find and replace in the current source file with match case, whole word, and regular expressions. Use Ctrl+F for Find and Ctrl+Shift+F for Replace (Cmd on macOS).

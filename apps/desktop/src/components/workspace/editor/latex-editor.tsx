@@ -1,3 +1,4 @@
+import { mathPreviewExtension } from "@/lib/math-preview";
 import { shortcuts } from "@/lib/shortcuts";
 import { useShallow } from "zustand/react/shallow";
 import { projectCompletionIndex } from "@/lib/latex-completion-project";
@@ -193,6 +194,8 @@ export function LatexEditor() {
   const parentRef = useRef<HTMLDivElement>(null);
 
   const { resolvedTheme } = useTheme();
+  const mathPreview = useSettingsStore(s => s.mathPreview);
+  const mathCompartment = useRef(new Compartment());
   const vimMode = useSettingsStore((s) => s.vimMode);
   const editorFontSize = useSettingsStore((s) => s.editorFontSize);
 
@@ -665,6 +668,7 @@ export function LatexEditor() {
         }),
         highlightSelectionMatches(),
         mergeCompartmentRef.current.of([]),
+        mathCompartment.current.of([]),
         vimCompartmentRef.current.of([]),
         fontSizeCompartmentRef.current.of(
           EditorView.theme({ "&": { fontSize: `${editorFontSize}px` } }),
@@ -838,6 +842,12 @@ export function LatexEditor() {
     setCursorPosition,
     setSelectionRange,
   ]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({effects: mathCompartment.current.reconfigure(
+      mathPreview && activeFile?.type === "tex" ? mathPreviewExtension : []
+    )});
+  }, [mathPreview, activeFile?.type, activeFileId, openingGeneration, contentLoaded]);
 
   // Reconfigure in place so resizing preserves the document and undo history.
   useEffect(() => {

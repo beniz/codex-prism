@@ -1,3 +1,4 @@
+import { useSettingsStore } from "@/stores/settings-store";
 import { shortcutLabel } from "@/lib/shortcuts";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ConnectSharedProject } from "./collaboration";
@@ -73,7 +74,7 @@ interface DefaultProject {
 }
 
 type ProjectPickerSection = "projects" | "settings";
-type SettingsDetailSection = "provider" | "environment";
+type SettingsDetailSection = "provider" | "environment" | "editor";
 
 type ProjectPreviewState =
   | { status: "loading" }
@@ -81,6 +82,7 @@ type ProjectPreviewState =
   | { status: "error" };
 
 export function ProjectPicker() {
+  const mathPreview = useSettingsStore(s => s.mathPreview);
   useEffect(() => getMupdfClient().retainWorkers(), []);
   const [showModeDialog, setShowModeDialog] = useState(false);
   const [wizardMode, setWizardMode] = useState<CreationMode | null>(null);
@@ -422,10 +424,15 @@ export function ProjectPicker() {
                   meta="Python / Skills"
                   onClick={() => setSettingsDetailSection("environment")}
                 />
+                <SettingsDetailButton active={settingsDetailSection === "editor"} icon={FileTextIcon} label="Editor" meta="LaTeX source" onClick={() => setSettingsDetailSection("editor")} />
               </aside>
 
               <div className="min-w-0">
-                {settingsDetailSection === "provider" ? (
+                {settingsDetailSection === "editor" ? (
+                  <SettingsPanel title="Editor" icon={FileTextIcon}>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mathPreview} onChange={e => useSettingsStore.getState().setMathPreview(e.target.checked)} />Preview math on hover</label>
+                  </SettingsPanel>
+                ) : settingsDetailSection === "provider" ? (
                   <SettingsPanel
                     title="Provider"
                     icon={KeyRoundIcon}

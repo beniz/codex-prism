@@ -11,6 +11,8 @@ interface SettingsState {
   setAutoRecompile: (enabled: boolean) => void;
   visualChangeReports: boolean;
   setVisualChangeReports: (enabled: boolean) => void;
+  mathPreview: boolean;
+  setMathPreview: (enabled: boolean) => void;
   vimMode: boolean;
   setVimMode: (enabled: boolean) => void;
   editorFontSize: number;
@@ -29,6 +31,8 @@ export const useSettingsStore = create<SettingsState>()(
       visualChangeReports: false,
       setVisualChangeReports: (enabled) =>
         set({ visualChangeReports: enabled }),
+      mathPreview: true,
+      setMathPreview: (enabled) => set({ mathPreview: enabled }),
       vimMode: false,
       setVimMode: (enabled) => set({ vimMode: enabled }),
       editorFontSize: 14,
@@ -48,6 +52,7 @@ export const useSettingsStore = create<SettingsState>()(
         incrementalCompilation,
         autoRecompile,
         visualChangeReports,
+        mathPreview,
         vimMode,
         editorFontSize,
       }) => ({
@@ -55,6 +60,7 @@ export const useSettingsStore = create<SettingsState>()(
         incrementalCompilation,
         autoRecompile,
         visualChangeReports,
+        mathPreview,
         vimMode,
         editorFontSize,
       }),
@@ -76,6 +82,7 @@ export function settingsPreferences(value: unknown) {
     incrementalCompilation: state.incrementalCompilation !== false,
     autoRecompile: state.autoRecompile === true,
     visualChangeReports: state.visualChangeReports === true,
+    mathPreview: state.mathPreview !== false,
     vimMode: state.vimMode === true,
     editorFontSize: normalizeFontSize(state.editorFontSize),
   };
