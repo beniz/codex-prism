@@ -1,3 +1,5 @@
+import { shortcutLabel } from "@/lib/shortcuts";
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ConnectSharedProject } from "./collaboration";
 import { getMupdfClient } from "@/lib/mupdf/mupdf-client";
 import {
@@ -94,7 +96,7 @@ export function ProjectPicker() {
   const defaultProjectsDiscoveredRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { theme = "system", setTheme } = useTheme();
-  const searchShortcutLabel = "⌘ K";
+  const searchShortcutLabel = shortcutLabel("librarySearch");
 
   const folders = useProjectStore((s) => s.folders);
   const folderView = useProjectStore((s) => s.folderView);
@@ -310,6 +312,7 @@ export function ProjectPicker() {
             <>
               <span className="truncate">codex-prism v{appVersion}</span>
               <div className="flex shrink-0 items-center gap-1">
+                <KeyboardShortcuts />
                 <Button variant="ghost" size="icon" className="size-6" asChild>
                   <a
                     href="https://github.com/beniz/codex-prism"

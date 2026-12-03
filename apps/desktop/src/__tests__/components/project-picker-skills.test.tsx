@@ -99,3 +99,20 @@ it.each([false, true])(
     }
   },
 );
+
+it("opens the shortcut guide beside GitHub and returns focus to Help", async () => {
+  invoke.mockResolvedValue([]);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<ProjectPicker />));
+    const help = host.querySelector<HTMLButtonElement>('button[aria-label="Keyboard shortcuts"]')!;
+    expect(help.nextElementSibling?.getAttribute("title")).toBe("GitHub");
+    help.focus();
+    await act(async () => help.click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Find and replace");
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape", bubbles:true})));
+    await vi.waitFor(() => expect(document.activeElement).toBe(help));
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});

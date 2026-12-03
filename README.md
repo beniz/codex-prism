@@ -61,6 +61,8 @@ The installer reuses existing tools and installs missing Codex, MiKTeX, and WebV
 
 Python environments and scientific skills are optional. You can configure them later.
 
+Open **Keyboard shortcuts** beside the GitHub icon in the projects or workspace footer for the keys used on your platform.
+
 ## Features
 
 | What makes it useful | What you can do |

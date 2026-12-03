@@ -1,3 +1,4 @@
+import { shortcuts } from "@/lib/shortcuts";
 import { useShallow } from "zustand/react/shallow";
 import { projectCompletionIndex } from "@/lib/latex-completion-project";
 import { latexAutocomplete } from "@/lib/latex-autocomplete";
@@ -533,14 +534,14 @@ export function LatexEditor() {
     const compileKeymap = Prec.highest(
       keymap.of([
         {
-          key: "Mod-Enter",
+          key: shortcuts.compile.key,
           run: () => {
             compileRef.current();
             return true;
           },
         },
         {
-          key: "Mod-s",
+          key: shortcuts.save.key,
           run: () => {
             const state = useDocumentStore.getState();
             state.setIsSaving(true);
@@ -551,12 +552,12 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-f", run: view => openSourceSearch(view),
+          key: shortcuts.find.key, run: view => openSourceSearch(view),
         },
-        { key: "Mod-Shift-f", run: view => openSourceSearch(view, true) },
+        { key: shortcuts.replace.key, run: view => openSourceSearch(view, true) },
         { key: "Escape", run: closeSearchPanel },
         {
-          key: "Mod-y",
+          key: shortcuts.keep.key,
           run: () => {
             if (isMergeActiveRef.current) {
               handleKeepAllRef.current();
@@ -566,7 +567,7 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-n",
+          key: shortcuts.discard.key,
           run: () => {
             if (isMergeActiveRef.current) {
               handleUndoAllRef.current();
@@ -576,15 +577,15 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-b",
+          key: shortcuts.bold.key,
           run: (view) => wrapSelection(view, "textbf"),
         },
         {
-          key: "Mod-i",
+          key: shortcuts.italic.key,
           run: (view) => wrapSelection(view, "textit"),
         },
         {
-          key: "Mod-/",
+          key: shortcuts.comment.key,
           run: toggleComment,
         },
       ]),
