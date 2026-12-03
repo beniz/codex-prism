@@ -26,3 +26,5 @@ builds/tests. Restart the server after source changes if watching is disabled.
 Use `--stress` (requires `fixture.pdf`) to exercise rapid wheel zoom and repeated
 jumps between the first, middle, and last PDF pages. It verifies per-page bitmap
 limits, offscreen canvas release, and rendering again when returning to a page.
+
+Use `--search` to exercise source Find and Replace, focus restoration, and PDF Find with the bundled sample paper.

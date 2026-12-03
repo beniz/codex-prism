@@ -39,9 +39,10 @@ import {
   search,
   highlightSelectionMatches,
   SearchQuery,
-  setSearchQuery as setSearchQueryEffect,
-  findNext,
-  findPrevious,
+  setSearchQuery,
+  getSearchQuery,
+  searchPanelOpen,
+  closeSearchPanel,
 } from "@codemirror/search";
 import {
   unifiedMergeView,
@@ -93,7 +94,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { ImagePreview } from "./image-preview";
-import { SearchPanel } from "./search-panel";
+import { createSourceSearchPanel, openSourceSearch } from "./search-panel";
 import { ProblemsPanel, type DiagnosticItem } from "./problems-panel";
 import { PdfViewer } from "@/components/workspace/preview/pdf-viewer";
 import { createLogger } from "@/lib/debug/logger";
@@ -171,10 +172,11 @@ export function LatexEditor() {
   }, [activeFileId]);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const activeFileContent = useDocumentStore(s => searchQuery ? s.files.find(f => f.id === s.activeFileId)?.content : undefined);
-  const [matchCount, setMatchCount] = useState(0);
-  const [currentMatch, setCurrentMatch] = useState(0);
+  const retainedSearch = useRef<{
+    query: SearchQuery;
+    expanded: boolean;
+    generation: number;
+  } | null>(null);
   const [mergeChunkInfo, setMergeChunkInfo] = useState({
     total: 0,
     current: 0,
@@ -194,7 +196,7 @@ export function LatexEditor() {
   const editorFontSize = useSettingsStore((s) => s.editorFontSize);
 
   const compileRef = useRef<() => void>(() => {});
-  const isSearchOpenRef = useRef(false);
+
   const themeCompartmentRef = useRef(new Compartment());
   const mergeCompartmentRef = useRef(new Compartment());
   const vimCompartmentRef = useRef(new Compartment());
@@ -205,9 +207,6 @@ export function LatexEditor() {
   const handleUndoAllRef = useRef<() => void>(() => {});
   const diagnosticsRef = useRef<DiagnosticItem[]>([]);
 
-  useEffect(() => {
-    isSearchOpenRef.current = isSearchOpen;
-  }, [isSearchOpen]);
 
   // Proposed changes for active file
   const proposedChanges = useProposedChangesStore((s) => s.changes);
@@ -343,65 +342,6 @@ export function LatexEditor() {
     if (!chunks || idx < 0 || idx >= chunks.chunks.length) return;
     rejectChunk(view, chunks.chunks[idx].fromB);
     afterChunkAction(view, idx);
-  };
-
-  useEffect(() => {
-    if (!searchQuery || !activeFileContent) {
-      setMatchCount(0);
-      setCurrentMatch(0);
-      return;
-    }
-    const regex = new RegExp(
-      searchQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "gi",
-    );
-    const matches = activeFileContent.match(regex);
-    setMatchCount(matches?.length ?? 0);
-    setCurrentMatch(matches && matches.length > 0 ? 1 : 0);
-  }, [searchQuery, activeFileContent]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
-        e.preventDefault();
-        setIsSearchOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const query = new SearchQuery({
-      search: searchQuery,
-      caseSensitive: false,
-      literal: true,
-    });
-    view.dispatch({ effects: setSearchQueryEffect.of(query) });
-    if (searchQuery) findNext(view);
-  }, [searchQuery]);
-
-  const handleFindNext = (options?: { focusEditor?: boolean }) => {
-    const view = viewRef.current;
-    if (view) {
-      findNext(view);
-      if (matchCount > 0) {
-        setCurrentMatch((current) => (current % matchCount) + 1);
-      }
-      if (options?.focusEditor !== false) view.focus();
-    }
-  };
-  const handleFindPrevious = (options?: { focusEditor?: boolean }) => {
-    const view = viewRef.current;
-    if (view) {
-      findPrevious(view);
-      if (matchCount > 0) {
-        setCurrentMatch((current) => (current <= 1 ? matchCount : current - 1));
-      }
-      if (options?.focusEditor !== false) view.focus();
-    }
   };
 
   // Compile: save all files first, then compile via Tauri command
@@ -611,22 +551,10 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-f",
-          run: () => {
-            setIsSearchOpen(true);
-            return true;
-          },
+          key: "Mod-f", run: view => openSourceSearch(view),
         },
-        {
-          key: "Escape",
-          run: () => {
-            if (isSearchOpenRef.current) {
-              setIsSearchOpen(false);
-              return true;
-            }
-            return false;
-          },
-        },
+        { key: "Mod-Shift-f", run: view => openSourceSearch(view, true) },
+        { key: "Escape", run: closeSearchPanel },
         {
           key: "Mod-y",
           run: () => {
@@ -729,7 +657,11 @@ export function LatexEditor() {
         themeCompartmentRef.current.of(
           scientificEditorTheme(resolvedTheme === "dark"),
         ),
-        search(),
+        search({
+          top: true,
+          literal: true,
+          createPanel: view => createSourceSearchPanel(view, setIsSearchOpen),
+        }),
         highlightSelectionMatches(),
         mergeCompartmentRef.current.of([]),
         vimCompartmentRef.current.of([]),
@@ -856,6 +788,11 @@ export function LatexEditor() {
       });
     }
 
+    if (retainedSearch.current?.generation === openingGeneration) {
+      openSourceSearch(view, retainedSearch.current.expanded, false);
+      view.dispatch({effects: setSearchQuery.of(retainedSearch.current.query)});
+    }
+
     // Editor transactions already updated both CodeMirror and the store.
     // Only changes from elsewhere need to travel back into the view.
     const unsubscribe = useDocumentStore.subscribe((state, previous) => {
@@ -883,6 +820,11 @@ export function LatexEditor() {
       });
       unsubscribe();
       completionIndex.destroy();
+      retainedSearch.current = searchPanelOpen(view.state) ? {
+        query: getSearchQuery(view.state),
+        expanded: !!view.dom.querySelector("[data-replace-row]:not([hidden])"),
+        generation: openingGeneration,
+      } : null;
       view.destroy();
       viewRef.current = null;
     };
@@ -1175,6 +1117,7 @@ export function LatexEditor() {
       {/* Toolbar — adapts to file type */}
       <EditorToolbar
         editorView={viewRef}
+        onFind={!isLargeFileNotLoaded && isTextFile ? () => { if (viewRef.current) openSourceSearch(viewRef.current); } : undefined}
         fileType={isPdf || isImage ? "image" : undefined}
         imageScale={isPdf || isImage ? imageScale : undefined}
         onImageScaleChange={isPdf || isImage ? setImageScale : undefined}
@@ -1182,21 +1125,6 @@ export function LatexEditor() {
         onCropToggle={isImage ? () => setCropMode((v) => !v) : undefined}
       />
       {/* Text-editor-only panels */}
-      {!isPdf && !isImage && !isLargeFileNotLoaded && isSearchOpen && (
-        <SearchPanel
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
-          onClose={() => {
-            setIsSearchOpen(false);
-            setSearchQuery("");
-            viewRef.current?.focus();
-          }}
-          onFindNext={handleFindNext}
-          onFindPrevious={handleFindPrevious}
-          matchCount={matchCount}
-          currentMatch={currentMatch}
-        />
-      )}
       {!isPdf && !isImage && !isLargeFileNotLoaded && reviewingSnapshot && (
         <div className="flex h-9 shrink-0 items-center justify-between border-border border-b bg-amber-500/10 px-3">
           <div className="flex items-center gap-2 text-xs">

@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Find and replace in the current source file with match case, whole word, and regular expressions. Use Ctrl+F for Find and Ctrl+Shift+F for Replace (Cmd on macOS).
+
 - The LaTeX editor recognizes matching frame and document endings in Beamer slides with spaced closing commands or verbatim examples.
 
 - Chats default to GPT-6.2 Sol with High reasoning effort when a project has no saved preference.
