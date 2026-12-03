@@ -62,6 +62,70 @@ it("accepts a valid complete Beamer document", () => {
   );
   expect(after).toEqual([]);
 });
+
+it("recognizes spaced closing commands in a Beamer presentation", () => {
+  const { after } = check(
+    String.raw`\documentclass{beamer}
+\begin{document}
+\begin{frame}{Example}
+  Slide content.
+\end {frame}
+\end {document}`,
+    "slides.tex",
+  );
+  expect(after).toEqual([]);
+});
+
+it("ignores literal opening commands in a fragile frame", () => {
+  const { after } = check(
+    String.raw`\documentclass{beamer}
+\begin{document}
+\begin{frame}[fragile]{LaTeX example}
+\begin{verbatim*}
+\begin{document}
+\begin{frame}
+\end{verbatim*}
+\end{frame}
+\end{document}`,
+    "slides.tex",
+  );
+  expect(after).toEqual([]);
+});
+
+it("points to the genuinely unclosed frame when other closers are literal", () => {
+  const content = String.raw`\documentclass{beamer}
+\begin{document}
+\begin{frame}{First}
+\end {frame}
+\begin{frame}[fragile]{Second}
+% \end{frame}
+\\end{frame}
+\verb|\end{frame}|
+\lstinline{\end{frame}}
+\begin{lstlisting}
+\end{frame}
+\end{lstlisting}
+\end{document}
+\end{frame}`;
+  const { after } = check(content, "slides.tex");
+  expect(after).toMatchObject([
+    {
+      message: "Missing \\end{frame}",
+      from: content.indexOf("\\begin{frame}[fragile]"),
+    },
+  ]);
+});
+
+it("keeps a missing document end warning when the only closer is commented out", () => {
+  const { after } = check(
+    String.raw`\documentclass{beamer}
+\begin{document}
+\begin{frame}Slide content.\end {frame}
+% \end{document}`,
+    "slides.tex",
+  );
+  expect(after.map((d) => d.message)).toEqual(["Missing \\end{document}"]);
+});
 it("keeps unmatched-environment diagnostics in included files", () => {
   const { after } = check(
     `\\begin{frame}\n${body}\n\\begin{itemize}\\item Example\n\\end{frame}`,
