@@ -1,3 +1,5 @@
+import { AgentChatDrawer } from "../../src/components/agent-chat/agent-chat-drawer";
+import { useAgentSetupStore } from "../../src/stores/agent-setup-store";
 import { Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { undo, redo } from "@codemirror/commands";
@@ -52,6 +54,7 @@ useDocumentStore.setState({
 });
 useSettingsStore.setState({ autoRecompile: false, visualChangeReports: false });
 const searchSmoke = new URLSearchParams(location.search).has("search");
+if (searchSmoke) useAgentSetupStore.setState({status:"ready",checkStatus:async () => {}});
 const withPdf = searchSmoke || new URLSearchParams(location.search).has("pdf");
 if (withPdf)
   useDocumentStore
@@ -128,6 +131,7 @@ function record(id: string, _phase: string, duration: number) {
 };
 createRoot(document.getElementById("root")!).render(
   <div style={{ display: "flex", height: "100vh" }}>
+    {searchSmoke && <div style={{width:300}}><AgentChatDrawer fillHeight /></div>}
     <div style={{ width: 260 }}>
       <Profiler id="sidebar" onRender={record}>
         <Sidebar />
@@ -211,6 +215,21 @@ createRoot(document.getElementById("root")!).render(
     new KeyboardEvent("keydown", {key, shiftKey, ctrlKey: !/Mac/.test(navigator.platform),
       metaKey: /Mac/.test(navigator.platform), bubbles:true, cancelable:true}),
   );
+  const help = document.querySelector<HTMLButtonElement>('button[aria-label="Keyboard shortcuts"]')!;
+  help.focus(); help.click();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const dialog = document.querySelector('[role="dialog"]');
+  if (!dialog?.textContent?.includes("Ctrl+Shift+F")) throw new Error("Missing Linux shortcut guide");
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+  const closedBy = performance.now() + 5000;
+  while (document.querySelector('[role="dialog"]') && performance.now() < closedBy) await new Promise(resolve => setTimeout(resolve, 50));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  if (document.querySelector('[role="dialog"]') || document.activeElement !== help) throw new Error(`Help did not return focus (open=${document.querySelector('[role="dialog"]')?.getAttribute('data-state')}, active=${document.activeElement?.outerHTML.slice(0,200)})`);
+  const chat = document.querySelector<HTMLTextAreaElement>('[aria-label="Message Codex"]')!;
+  chat.focus();
+  document.execCommand("insertText",false,"a draft");
+  shortcut("f");
+  if (document.activeElement !== chat || chat.value !== "a draft" || view.dom.querySelector("[main-field]")) throw new Error("Source search captured composer input");
   view.focus();
   shortcut("f");
   if (!document.activeElement?.hasAttribute("main-field")) throw new Error("Find did not focus its field");
@@ -224,6 +243,15 @@ createRoot(document.getElementById("root")!).render(
   while (!status.textContent?.includes("3600") && performance.now() < deadline)
     await new Promise(resolve => setTimeout(resolve, 50));
   if (!status.textContent?.includes("3600")) throw new Error("Wrong count in large document");
+  const replacement = view.dom.querySelector<HTMLInputElement>("[data-replacement]")!;
+  replacement.value = "updated prose";
+  replacement.dispatchEvent(new Event("input"));
+  const before = view.state.doc.toString();
+  const replaceAll = Array.from(view.dom.querySelectorAll("button")).find(b => b.textContent === "Replace all")!;
+  replaceAll.click();
+  if (view.state.doc.toString().includes("ordinary prose") || !undo(view) || view.state.doc.toString() !== before)
+    throw new Error("Replace All did not undo in one step");
+  replacement.focus();
   (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", {key:"Escape",bubbles:true}));
   if (document.activeElement !== view.contentDOM || view.dom.querySelector("[main-field]")) throw new Error("Escape did not restore editor focus: " + document.activeElement?.outerHTML.slice(0,200));
   const pdfPane = document.querySelector<HTMLElement>(".mupdf-page")?.closest<HTMLElement>("[tabindex='-1']");

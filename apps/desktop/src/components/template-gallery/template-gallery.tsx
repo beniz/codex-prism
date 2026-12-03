@@ -1,3 +1,4 @@
+import { shortcutLabel } from "@/lib/shortcuts";
 import { useEffect, useRef } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ export function TemplateGallery() {
             <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchRef}
-              placeholder="Search templates...  ⌘K"
+              placeholder={`Search templates...  ${shortcutLabel("librarySearch")}`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pr-8 pl-9"

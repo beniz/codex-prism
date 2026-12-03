@@ -56,6 +56,7 @@ afterEach(() => {
 });
 it("replaces literal TeX throughout the file in one undoable edit", () => {
   setup(String.raw`\newcommand \newcommand`);
+  expect(button("Replace…").title).toBe("Replace (Ctrl+Shift+F)");
   input("Find", String.raw`\newcommand`);
   input("Replace with", String.raw`\renewcommand`);
   button("Replace all").click();
