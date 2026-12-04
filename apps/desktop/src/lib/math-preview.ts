@@ -96,6 +96,8 @@ export function createMathPreview(
           if (active)
             renderer.render(tex, dom, {
               displayMode,
+              // Labels identify the equation in the document and have no visible output.
+              macros: { "\\label": { numArgs: 1, tokens: [] } },
               trust: false,
               throwOnError: true,
               maxSize: 20,

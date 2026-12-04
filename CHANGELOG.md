@@ -5,7 +5,7 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
-- Hover over math in the LaTeX editor to preview it as you write. Toggle this in Settings → Editor.
+- Hover over math in the LaTeX editor to preview it as you write, including equations with cross-reference labels. Toggle this in Settings → Editor.
 
 - Open Keyboard shortcuts beside the GitHub icon in either sidebar footer for platform-specific keys and focus hints.
 

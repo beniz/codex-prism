@@ -59,6 +59,29 @@ describe("LaTeX math under the pointer", () => {
     expect(formula("$a$$b$", 3, 1)?.tex).toBe("b");
   });
 });
+it("renders a labeled equation hovered from its body and preserves its explicit tag", async () => {
+  const source = String.raw`\begin{document}
+\begin{equation}
+  E = mc^2 \label{eq:energy}\tag{A}
+\end{equation}
+\end{document}`;
+  const result = formula(source, source.indexOf("mc"));
+  expect(result).toBeTruthy();
+  const view = new EditorView();
+  const preview = createMathPreview(view, result!.tex, result!.display);
+  try {
+    preview.mount();
+    await vi.waitFor(() => {
+      const rendered = preview.dom.querySelector(".katex-html");
+      expect(rendered?.textContent).toContain("mc");
+      expect(rendered?.querySelector(".tag")?.textContent).toContain("A");
+      expect(rendered?.textContent).not.toContain("eq:energy");
+    });
+  } finally {
+    preview.destroy();
+    view.destroy();
+  }
+});
 it("discards a pending render when the editor closes and reports unsupported math locally", async () => {
   const view = new EditorView();
   const stale = createMathPreview(view, "x", false);
