@@ -203,3 +203,12 @@
   pointer-events: auto;
   cursor: pointer;
 }
+
+.math-hover-preview {
+  max-width: min(36rem, 85vw);
+  max-height: 45vh;
+  overflow: auto;
+  padding: .4rem .65rem;
+}
+.math-hover-preview:empty { display: none; }
+.math-hover-preview .katex-display { margin: .25em 0; }

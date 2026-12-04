@@ -1,0 +1,37 @@
+name: Keyboard shortcuts
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/desktop/src/**'
+      - 'apps/desktop/scripts/typing-smoke/**'
+      - 'apps/desktop/package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/test-keyboard-shortcuts.yml'
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm --filter @codex-prism/desktop test
+      - name: Install WebKitGTK and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-webkit2-4.1 xvfb xauth
+      - name: Exercise shortcuts in WebKitGTK
+        run: |
+          corepack pnpm --filter @codex-prism/desktop exec vite --host 127.0.0.1 --port 1438 --strictPort &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused --fail --silent --output /dev/null http://127.0.0.1:1438/scripts/typing-smoke/index.html
+          xvfb-run -a /usr/bin/python3 apps/desktop/scripts/typing-smoke/webkit.py --search

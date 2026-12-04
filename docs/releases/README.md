@@ -82,3 +82,21 @@ The three-platform `Test updater` workflow still checks the retained signed
 updater implementation with disposable keys. Production signing can be enabled
 later through the documented workflow settings and secrets. The first signed
 updater-enabled version must be installed manually.
+
+### Keyboard shortcut package smoke
+
+Dispatch **Build Linux**, **Build Windows**, and **Build macOS** on the same branch revision. Compare the three workflow head SHAs before testing their artifacts. Install or launch each package and use a disposable document with a PDF and repeated source text. Use Ctrl on Windows/Linux and Cmd on macOS.
+
+1. Open **Keyboard shortcuts** beside GitHub in the projects footer, then in the workspace footer. Verify platform labels, Tab navigation, Escape to close, and focus returning to Help.
+2. With the source focused, press Ctrl/Cmd+F, find repeated text, then press Ctrl/Cmd+Shift+F. Replace all occurrences and undo once. Verify the source is restored.
+3. Focus the PDF. Try Ctrl/Cmd+F and Ctrl/Cmd+S. Each should open PDF search. Press Escape and verify focus returns to the PDF.
+4. Type in the chat composer. Select part of the draft, cut with Ctrl/Cmd+X, and paste it back. Check that Capture & Ask opens only when Shift is added.
+5. On Windows, separately try Ctrl+R in the disposable project. Record whether the WebView reloads or the project closes and which pane had focus.
+
+Record the results in the PR or release validation notes. Leave each platform pending until a tester has exercised the installed package with a physical keyboard.
+
+| Commit | Package / artifact URL | OS and version | Result and observations |
+|---|---|---|---|
+| | Linux | | Pending |
+| | Windows | | Pending |
+| | macOS | | Pending |

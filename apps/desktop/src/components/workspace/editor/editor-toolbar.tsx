@@ -1,3 +1,4 @@
+import { shortcutLabel } from "@/lib/shortcuts";
 import { RefObject, useCallback, useEffect, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { invoke } from "@/lib/backend";
@@ -272,7 +273,7 @@ export function EditorToolbar({
         </span>
       </div>
       <div className="mx-2 h-4 w-px shrink-0 bg-border" />
-      {onFind && <TooltipIconButton tooltip="Find in source" onClick={onFind}><SearchIcon className="size-4" /></TooltipIconButton>}
+      {onFind && <TooltipIconButton tooltip={`Find in source (${shortcutLabel("find")})`} onClick={onFind}><SearchIcon className="size-4" /></TooltipIconButton>}
       <TooltipIconButton
         tooltip="Bold (\\textbf)"
         onClick={() => insertText("\\textbf{", "}")}

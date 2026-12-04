@@ -1,3 +1,4 @@
+import { shortcutLabel } from "@/lib/shortcuts";
 import {
   closeSearchPanel,
   findNext,
@@ -109,9 +110,7 @@ export function createSourceSearchPanel(
     expand.setAttribute("aria-expanded", String(!replaceRow.hidden));
   });
   expand.dataset.expand = "";
-  expand.title = /Mac/.test(navigator.platform)
-    ? "Replace (⌘⇧F)"
-    : "Replace (Ctrl+Shift+F)";
+  expand.title = `Replace (${shortcutLabel("replace")})`;
   expand.setAttribute("aria-expanded", "false");
   function close() {
     closeSearchPanel(view);

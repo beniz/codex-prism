@@ -1,3 +1,4 @@
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ProjectBranches } from "@/components/project-branches";
 import { CollaborationPanel } from "@/components/collaboration";
 import { UpdateIndicator } from "@/components/app-updates";
@@ -1366,6 +1367,7 @@ export function Sidebar({
           <div className="flex h-9 items-center justify-between border-sidebar-border border-t px-3 text-muted-foreground text-xs">
             <div className="flex min-w-0 items-center gap-2"><span className="truncate">codex-prism v{appVersion}</span><UpdateIndicator /></div>
             <div className="flex shrink-0 items-center gap-1">
+              <KeyboardShortcuts />
               <Button variant="ghost" size="icon" className="size-6" asChild>
                 <a
                   href="https://github.com/beniz/codex-prism"

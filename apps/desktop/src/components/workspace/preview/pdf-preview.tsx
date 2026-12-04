@@ -1,3 +1,4 @@
+import { shortcutLabel } from "@/lib/shortcuts";
 import { acceptedViewer } from "@/lib/chat-pdf-handoff";
 import { useFirstChangedPage } from "@/hooks/use-first-changed-page";
 import { useChatPdf, safeChatSource, chatHeadingLocation } from "@/hooks/use-chat-pdf";
@@ -930,7 +931,7 @@ export function PdfPreview() {
             PDF Preview
           </h2>
           <p className="mb-4 text-center text-muted-foreground text-sm">
-            Press Cmd+Enter to compile your document
+            Press {shortcutLabel("compile")} in the source editor to compile your document
           </p>
           {isTexActive && (
             <Button
@@ -1378,7 +1379,7 @@ export function PdfPreview() {
                 onClick={() => setCaptureMode(!captureMode)}
                 aria-label="Capture & Ask"
                 aria-pressed={captureMode}
-                title={`Capture & Ask (${navigator.userAgent.includes("Mac") ? "Cmd+Shift+X" : "Ctrl+Shift+X"})`}
+                title={`Capture & Ask (${shortcutLabel("capture")})`}
               >
                 <CrosshairIcon aria-hidden="true" className="size-3.5" />
               </Button>
@@ -1505,7 +1506,7 @@ export function PdfPreview() {
             </kbd>
             <span className="text-[10px] text-muted-foreground">or</span>
             <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
-              {navigator.userAgent.includes("Mac") ? "Cmd+" : "Ctrl+"}X
+              {shortcutLabel("capture")}
             </kbd>
             <span className="text-[10px] text-muted-foreground">to cancel</span>
           </div>

@@ -1,3 +1,5 @@
+import { mathPreviewExtension } from "@/lib/math-preview";
+import { shortcuts } from "@/lib/shortcuts";
 import { useShallow } from "zustand/react/shallow";
 import { projectCompletionIndex } from "@/lib/latex-completion-project";
 import { latexAutocomplete } from "@/lib/latex-autocomplete";
@@ -192,6 +194,8 @@ export function LatexEditor() {
   const parentRef = useRef<HTMLDivElement>(null);
 
   const { resolvedTheme } = useTheme();
+  const mathPreview = useSettingsStore(s => s.mathPreview);
+  const mathCompartment = useRef(new Compartment());
   const vimMode = useSettingsStore((s) => s.vimMode);
   const editorFontSize = useSettingsStore((s) => s.editorFontSize);
 
@@ -533,14 +537,14 @@ export function LatexEditor() {
     const compileKeymap = Prec.highest(
       keymap.of([
         {
-          key: "Mod-Enter",
+          key: shortcuts.compile.key,
           run: () => {
             compileRef.current();
             return true;
           },
         },
         {
-          key: "Mod-s",
+          key: shortcuts.save.key,
           run: () => {
             const state = useDocumentStore.getState();
             state.setIsSaving(true);
@@ -551,12 +555,12 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-f", run: view => openSourceSearch(view),
+          key: shortcuts.find.key, run: view => openSourceSearch(view),
         },
-        { key: "Mod-Shift-f", run: view => openSourceSearch(view, true) },
+        { key: shortcuts.replace.key, run: view => openSourceSearch(view, true) },
         { key: "Escape", run: closeSearchPanel },
         {
-          key: "Mod-y",
+          key: shortcuts.keep.key,
           run: () => {
             if (isMergeActiveRef.current) {
               handleKeepAllRef.current();
@@ -566,7 +570,7 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-n",
+          key: shortcuts.discard.key,
           run: () => {
             if (isMergeActiveRef.current) {
               handleUndoAllRef.current();
@@ -576,15 +580,15 @@ export function LatexEditor() {
           },
         },
         {
-          key: "Mod-b",
+          key: shortcuts.bold.key,
           run: (view) => wrapSelection(view, "textbf"),
         },
         {
-          key: "Mod-i",
+          key: shortcuts.italic.key,
           run: (view) => wrapSelection(view, "textit"),
         },
         {
-          key: "Mod-/",
+          key: shortcuts.comment.key,
           run: toggleComment,
         },
       ]),
@@ -664,6 +668,7 @@ export function LatexEditor() {
         }),
         highlightSelectionMatches(),
         mergeCompartmentRef.current.of([]),
+        mathCompartment.current.of([]),
         vimCompartmentRef.current.of([]),
         fontSizeCompartmentRef.current.of(
           EditorView.theme({ "&": { fontSize: `${editorFontSize}px` } }),
@@ -837,6 +842,12 @@ export function LatexEditor() {
     setCursorPosition,
     setSelectionRange,
   ]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({effects: mathCompartment.current.reconfigure(
+      mathPreview && activeFile?.type === "tex" ? mathPreviewExtension : []
+    )});
+  }, [mathPreview, activeFile?.type, activeFileId, openingGeneration, contentLoaded]);
 
   // Reconfigure in place so resizing preserves the document and undo history.
   useEffect(() => {
