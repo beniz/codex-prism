@@ -430,7 +430,7 @@ export function ProjectPicker() {
               <div className="min-w-0">
                 {settingsDetailSection === "editor" ? (
                   <SettingsPanel title="Editor" icon={FileTextIcon}>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mathPreview} onChange={e => useSettingsStore.getState().setMathPreview(e.target.checked)} />Preview math on hover</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mathPreview} onChange={e => useSettingsStore.getState().setMathPreview(e.target.checked)} />Preview math on hover ({shortcutLabel("mathPreview")})</label>
                   </SettingsPanel>
                 ) : settingsDetailSection === "provider" ? (
                   <SettingsPanel

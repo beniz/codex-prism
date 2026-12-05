@@ -60,6 +60,12 @@ export const shortcuts = {
     action: "Close search",
     key: "Escape",
   },
+  mathPreview: {
+    group: "Source editor",
+    action: "Toggle math previews on hover",
+    key: "Mod-Shift-m",
+    context: "With a LaTeX source file focused",
+  },
   compile: {
     group: "Source editor",
     action: "Compile document",

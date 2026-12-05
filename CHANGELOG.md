@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Toggle math hover previews from the LaTeX editor with Ctrl+Shift+M (Cmd+Shift+M on macOS).
+
 ## 1.8.4
 
 - Hover over math in the LaTeX editor to preview it as you write, including equations with cross-reference labels. Toggle this in Settings → Editor.

@@ -292,10 +292,18 @@ createRoot(document.getElementById("root")!).render(
   phase = "previewing edited math";
   await hover();
   await wait(()=>document.querySelector(".math-hover-preview annotation")?.textContent === "y+1");
-  useSettingsStore.getState().setMathPreview(false);
+  const togglePreview = () => {
+    view.focus();
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "M", code: "KeyM", keyCode: 77, shiftKey: true, ctrlKey: !/Mac/.test(navigator.platform),
+      metaKey: /Mac/.test(navigator.platform), bubbles: true, cancelable: true,
+    }));
+  };
+  togglePreview();
+  if (useSettingsStore.getState().mathPreview) throw new Error("Shortcut did not disable previews");
   await wait(()=>!document.querySelector(".math-hover-preview"));
   phase = "re-enabling math previews";
-  useSettingsStore.getState().setMathPreview(true);
+  togglePreview();
   await new Promise(resolve=>setTimeout(resolve,50));
   await hover();
   await wait(()=>!!document.querySelector(".math-hover-preview .katex"));

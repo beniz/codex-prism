@@ -6,6 +6,7 @@ it.each([
   ["Win32", "Ctrl"],
 ])("labels shortcuts for %s", (os, mod) => {
   expect(shortcutLabel("replace", os)).toBe(`${mod}+Shift+F`);
+  expect(shortcutLabel("mathPreview", os)).toBe(`${mod}+Shift+M`);
   expect(shortcutLabel("capture", os)).toBe(`${mod}+Shift+X`);
   expect(shortcutLabel("compile", os)).toBe(`${mod}+Enter`);
   expect(shortcutLabel("pdfFind", os)).toBe(`${mod}+F / ${mod}+S`);

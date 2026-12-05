@@ -544,6 +544,15 @@ export function LatexEditor() {
           },
         },
         {
+          key: shortcuts.mathPreview.key,
+          run: () => {
+            if (activeFile?.type !== "tex") return false;
+            const settings = useSettingsStore.getState();
+            settings.setMathPreview(!settings.mathPreview);
+            return true;
+          },
+        },
+        {
           key: shortcuts.save.key,
           run: () => {
             const state = useDocumentStore.getState();
