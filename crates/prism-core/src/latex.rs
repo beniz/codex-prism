@@ -1072,6 +1072,7 @@ pub(crate) async fn load_existing_pdf(
 }
 
 fn find_existing_pdf(root: &Path, main_file: &str) -> Result<Option<(PathBuf, Vec<u8>)>, String> {
+    let _guard = crate::accepted_cache::read_guard(root)?;
     find_pdf_revision(root, main_file, None)
 }
 
@@ -1109,6 +1110,11 @@ fn find_pdf_revision(
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.to_string()),
+        }
+    }
+    if revision.is_some() {
+        for path in crate::accepted_cache::viewed_pdfs(root, main_file) {
+            candidates.push((std::time::SystemTime::UNIX_EPOCH, path));
         }
     }
     candidates.sort_by(|a, b| b.0.cmp(&a.0));
@@ -1340,6 +1346,7 @@ pub(crate) fn synctex_view_source(
     // Compare like-for-like so builds use their captured source, not live files.
     let canonical_root = std::fs::canonicalize(project_dir).map_err(|e| e.to_string())?;
     let root = canonical_root.as_path();
+    let _guard = crate::accepted_cache::read_guard(root)?;
     let Some((pdf, _)) = find_pdf_revision(root, main_file, Some(pdf_revision))? else {
         return Ok(None);
     };
@@ -1444,6 +1451,7 @@ fn synctex_edit_source(
 ) -> Result<Option<SynctexResult>, String> {
     if page == 0 || !x.is_finite() || !y.is_finite() { return Ok(None); }
     let root = std::fs::canonicalize(project_dir).map_err(|e| e.to_string())?;
+    let _guard = crate::accepted_cache::read_guard(&root)?;
     let found = find_pdf_revision(&root, main_file, Some(pdf_revision))?;
     // A previous accepted PDF may still be displayed while its replacement loads.
     // Cached build paths are usable only after verifying the exact PDF bytes too.

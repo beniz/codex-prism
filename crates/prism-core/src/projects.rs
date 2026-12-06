@@ -102,6 +102,7 @@ pub(crate) fn project_register(app: crate::Backend, root: String) -> Result<Proj
             fs::create_dir_all(marker).map_err(|e| e.to_string())?;
         }
         project.checkout_branch = checkout_branch;
+        crate::accepted_cache::on_open(&project.root);
         return Ok(project);
     }
     let project = Project {
@@ -118,6 +119,7 @@ pub(crate) fn project_register(app: crate::Backend, root: String) -> Result<Proj
     };
     projects.push(project.clone());
     save_json(&data_dir(&app)?.join("projects.json"), &projects)?;
+    crate::accepted_cache::on_open(&project.root);
     Ok(project)
 }
 pub(crate) fn project_relocate(

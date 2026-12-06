@@ -7,6 +7,17 @@ pub(crate) async fn project_service(
     operation: String,
     args: Value,
 ) -> Result<Value, String> {
+    if operation == "accepted_view_pin" || operation == "accepted_view_release" {
+        return tokio::task::spawn_blocking(move || {
+            if operation == "accepted_view_release" {
+                crate::accepted_cache::release(args["lease"].as_str().ok_or("Missing lease")?);
+                return Ok(Value::Null);
+            }
+            let root = projects::get(&app, &project_id)?.root;
+            crate::accepted_cache::pin_view(&root, args["main"].as_str().ok_or("Missing document")?)
+                .map(|lease| json!(lease)).map_err(|e| e.to_string())
+        }).await.map_err(|e| e.to_string())?;
+    }
     if ["source_catalogue", "source_browse", "source_reference_check"].contains(&operation.as_str()) {
         return tokio::time::timeout(
             std::time::Duration::from_secs(25),

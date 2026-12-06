@@ -956,6 +956,36 @@ fn rebase_synctex(data: &str, original: &str, destination: &std::path::Path) -> 
     result
 }
 
+// If a local mapping is ambiguous, preserve the old full-copy behavior.
+fn accepted_sources(sync: &str, original: &str, files: &BTreeMap<String, Vec<u8>>, main: &str)
+    -> Option<std::collections::BTreeSet<String>> {
+    let normalize = |s: &str| s.replace('\\', "/").trim_start_matches("//?/").to_owned();
+    let prefix = format!("{}/", normalize(original).trim_end_matches('/'));
+    let mut paths = std::collections::BTreeSet::new();
+    for line in sync.lines().filter_map(|line| line.strip_prefix("Input:")) {
+        let (_, path) = line.split_once(':')?;
+        let path = normalize(path);
+        if let Some(local) = path.strip_prefix(&prefix) {
+            let local = local.trim_start_matches("./");
+            if local.split('/').any(|p| p == ".." || p == ".") { return None; }
+            if !files.contains_key(local) {
+                // TeX also records intermediate files absent from the source snapshot.
+                if matches!(std::path::Path::new(local).extension().and_then(|e| e.to_str()),
+                    Some("aux" | "bbl" | "toc" | "lof" | "lot" | "out" | "nav" | "snm" | "vrb")) {
+                    continue;
+                }
+                return None;
+            }
+            paths.insert(local.to_owned());
+        } else if !path.starts_with('/') && path.as_bytes().get(1) != Some(&b':') {
+            return None;
+        }
+    }
+    if paths.is_empty() { return None; }
+    paths.insert(main.to_owned());
+    Some(paths)
+}
+
 /// Promote only complete immutable builds whose entire input set matches acceptance.
 /// Failure is an optimization miss: the caller will compile normally.
 pub(crate) fn promote_proposal_builds(app: &Backend, workspace: &str, root: &std::path::Path, files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, String> {
@@ -991,11 +1021,16 @@ pub(crate) fn promote_proposal_builds(app: &Backend, workspace: &str, root: &std
             use std::io::Read;
             let mut sync = String::new();
             flate2::read::GzDecoder::new(fs::File::open(dir.join("output.synctex.gz")).map_err(|e|e.to_string())?).read_to_string(&mut sync).map_err(|e|e.to_string())?;
+            let _guard = crate::accepted_cache::gate(root).map_err(|e| e.to_string())?;
             let relative = format!(".prism/accepted/{}", uuid::Uuid::new_v4());
             let dest = projects::resolve(root, &relative)?;
             fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
             let dest = fs::canonicalize(dest).map_err(|e| e.to_string())?;
+            let mapped = accepted_sources(&sync, &original, files, &manifest.main);
+            // A failed/interrupted publication can be recognized by the collector.
+            crate::accepted_cache::mark(&dest).map_err(|e| e.to_string())?;
             for (name, bytes) in build_inputs(files) {
+                if mapped.as_ref().is_some_and(|paths| !paths.contains(name.as_str())) { continue; }
                 let path = projects::resolve(&dest, name)?;
                 fs::create_dir_all(path.parent().ok_or("Invalid source")?).map_err(|e|e.to_string())?;
                 fs::write(path, bytes).map_err(|e|e.to_string())?;
@@ -1003,12 +1038,7 @@ pub(crate) fn promote_proposal_builds(app: &Backend, workspace: &str, root: &std
             let stem = std::path::Path::new(&manifest.main).file_stem().and_then(|s|s.to_str()).ok_or("Invalid main")?;
             fs::write(dest.join(format!("{stem}.synctex")), rebase_synctex(&sync, &original, &dest)).map_err(|e|e.to_string())?;
             fs::write(dest.join(format!("{stem}.pdf")), pdf).map_err(|e|e.to_string())?;
-            if root.join(".prism/branch-builds").is_dir() {
-                projects::save_json(
-                    &dest.join(format!("{stem}.prism-inputs.json")),
-                    &manifest.inputs,
-                )?;
-            }
+            projects::save_json(&dest.join(format!("{stem}.prism-inputs.json")), &manifest.inputs)?;
             let pointer =
                 projects::resolve(root, &crate::latex::accepted_pointer(root, &manifest.main))?;
             fs::create_dir_all(pointer.parent().ok_or("Invalid pointer")?)
@@ -1018,6 +1048,7 @@ pub(crate) fn promote_proposal_builds(app: &Backend, workspace: &str, root: &std
         };
         if let Ok((main, key)) = attempt() { promoted.insert(main, key); }
     }
+    if !promoted.is_empty() { crate::accepted_cache::schedule(root); }
     promoted
 }
 
@@ -1039,6 +1070,18 @@ mod promotion_tests {
         }
         assert_eq!(rebase_synctex("Input:1:/old/build-other/main.tex\n", "/old/build", &dest), "Input:1:/old/build-other/main.tex\n");
     }
+    #[test]
+    fn compact_capture_handles_custom_inputs_and_generated_files() {
+        let files = ["main.tex", "chapters/results.part", "figures/data.png", "archive.zip"]
+            .map(|name| (name.to_owned(), vec![])).into_iter().collect();
+        let map = "Input:1:C:/work/./main.tex\nInput:2:C:/work/chapters/results.part\nInput:3:C:/work/main.aux\nInput:4:/texlive/latex.sty";
+        assert_eq!(accepted_sources(map, r"C:\work", &files, "main.tex").unwrap(),
+            ["main.tex".to_owned(), "chapters/results.part".to_owned()].into_iter().collect());
+        for ambiguous in ["", "Input:1:chapters/results.part", "Input:1:C:/work/../data"] {
+            assert!(accepted_sources(ambiguous, r"C:\work", &files, "main.tex").is_none());
+        }
+    }
+
     #[tokio::test]
     async fn accepted_build_requires_identical_inputs_and_preserves_navigation() {
         let (tmp, app) = crate::test_backend();
@@ -1066,6 +1109,7 @@ mod promotion_tests {
         let accepted = root.join(pointer);
         let work = accepted.parent().unwrap();
         assert_eq!(fs::read(work.join("main.tex")).unwrap(), files["main.tex"]);
+        assert!(!work.join("image.png").exists());
         let sync = fs::read_to_string(accepted.with_extension("synctex")).unwrap();
         let source = sync.lines().find_map(|line| line.strip_prefix("Input:1:")).unwrap();
         assert_eq!(fs::canonicalize(source).unwrap(), fs::canonicalize(work.join("main.tex")).unwrap());

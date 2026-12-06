@@ -21,6 +21,7 @@ mod services;
 pub mod skills;
 pub mod templates;
 pub mod uv;
+mod accepted_cache;
 mod visual_review;
 #[cfg(target_os = "windows")]
 mod windows_tools;

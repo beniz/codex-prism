@@ -25,7 +25,7 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
 } from "lucide-react";
-import { backend } from "@/lib/backend";
+import { backend, invoke } from "@/lib/backend";
 import {
   useDocumentStore,
   getCurrentPdfBytes,
@@ -187,6 +187,18 @@ export function PdfPreview() {
 
   // Keep-alive: track which root files have PdfViewer instances alive (LRU order)
   const mainFile = useDocumentStore(selectPreviewRoot);
+  useEffect(() => {
+    if (!projectId || !mainFile || !mainPdfData) return;
+    const lease = invoke<string | null>("project_service", {
+      projectId, operation: "accepted_view_pin", args: { main: mainFile },
+    });
+    void lease.catch(() => {});
+    return () => {
+      void lease.then(id => id && invoke("project_service", {
+        projectId, operation: "accepted_view_release", args: { lease: id },
+      })).catch(() => {});
+    };
+  }, [projectId, checkoutBranch, mainFile, mainPdfData]);
   const chatPdf = useChatPdf(mainFile);
   const artifact = chatPdf.artifact;
   const changePageTarget = useFirstChangedPage(artifact, projectId);
