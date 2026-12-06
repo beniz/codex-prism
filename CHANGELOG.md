@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Dragging the PDF divider defers fitting the pages until the panel width settles.
+
 - Toggle math hover previews from the LaTeX editor with Ctrl+Shift+M (Cmd+Shift+M on macOS).
 
 ## 1.8.4

@@ -169,3 +169,27 @@ it("handles Ctrl+S within the PDF and navigates matches on unrendered pages", as
     HTMLElement.prototype.scrollIntoView = oldScroll;
   }
 });
+
+it("fits immediately on open and once after a burst of divider movements", async () => {
+  let resize!: (width: number) => void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: (entries: { contentRect: { width: number; height: number } }[]) => void) {
+      resize = width => callback([{ contentRect: { width, height: 600 } }]);
+    }
+    observe() {}
+    disconnect() {}
+  });
+  const report = vi.fn();
+  await render({ onContainerResize: report });
+  resize(500);
+  for (let width = 501; width <= 530; width++) {
+    resize(width);
+    vi.advanceTimersByTime(8);
+  }
+  expect(report.mock.calls).toEqual([[500, 600]]);
+  vi.advanceTimersByTime(150);
+  expect(report.mock.calls).toEqual([[500, 600], [530, 600]]);
+  resize(540);
+  await render({ onContainerResize: undefined });
+  expect(report).toHaveBeenCalledTimes(2);
+});

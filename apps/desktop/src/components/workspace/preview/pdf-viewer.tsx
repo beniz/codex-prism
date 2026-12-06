@@ -723,12 +723,26 @@ export const PdfViewer = memo(function PdfViewer({
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !onContainerResize) return;
-    const ro = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect;
-      onContainerResize(width, height);
+    let measured = false;
+    let pending: number | undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      window.clearTimeout(pending);
+      if (width <= 0 || height <= 0) return;
+      // Fit immediately on open. During a resize, keep the current pages in
+      // place until the divider settles instead of laying out every page per pixel.
+      if (!measured) {
+        measured = true;
+        onContainerResize(width, height);
+      } else {
+        pending = window.setTimeout(() => onContainerResize(width, height), 100);
+      }
     });
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(pending);
+    };
   }, [onContainerResize]);
 
   // Native dblclick listener for synctex
