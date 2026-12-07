@@ -290,7 +290,7 @@ mod tests {
         fs::write(dir.join("paper.pdf"), b"%PDF-").unwrap();
         fs::write(
             dir.join("paper.synctex"),
-            format!("Input:1:{}/source.tex\n", dir.display()),
+            format!("Input:1:{}\n", dir.join("source.tex").display()),
         )
         .unwrap();
         dir
