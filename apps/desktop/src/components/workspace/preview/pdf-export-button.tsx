@@ -16,9 +16,11 @@ import {
 
 export function PdfExportButton({
   projectRoot,
+  documentPath,
   getPdf,
 }: {
   projectRoot: string | null;
+  documentPath: string | null | undefined;
   getPdf: () => ArrayBuffer | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -26,7 +28,7 @@ export function PdfExportButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState(0);
-  const input = useRef<ArrayBuffer | null>(null);
+  const input = useRef<{ data: ArrayBuffer; name: string } | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current++;
@@ -45,8 +47,8 @@ export function PdfExportButton({
     input.current = null;
   };
   async function exportPdf() {
-    const data = input.current;
-    if (!data || busy) return;
+    if (!input.current || busy) return;
+    const { data, name } = input.current;
     const job = ++generation.current;
     setBusy(true);
     setError(null);
@@ -61,11 +63,6 @@ export function PdfExportButton({
         reduced = result.reduced;
       }
       if (job !== generation.current) return;
-      const name =
-        projectRoot
-          ?.replace(/[\\/]+$/, "")
-          .split(/[\\/]/)
-          .pop() || "document";
       const now = new Date();
       const timestamp = [
         now.getFullYear(),
@@ -110,7 +107,10 @@ export function PdfExportButton({
         onClick={() => {
           const data = getPdf();
           if (!data) return;
-          input.current = data;
+          const name = documentPath?.split(/[\\/]/).pop()?.replace(/\.(tex|pdf)$/i, "")
+            || projectRoot?.replace(/[\\/]+$/, "").split(/[\\/]/).pop()
+            || "document";
+          input.current = { data, name };
           setSize(data.byteLength);
           setError(null);
           setOpen(true);

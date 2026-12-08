@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- PDF exports use the previewed document’s filename, so a paper and its supplement have distinct suggested names.
+
 - Keep now stores compact PDF previews with their SyncTeX sources and reclaims superseded accepted builds in the background.
 
 - Dragging the PDF divider defers fitting the pages until the panel width settles.

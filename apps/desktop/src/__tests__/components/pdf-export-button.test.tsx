@@ -16,14 +16,14 @@ vi.mock("@/lib/backend/desktop-host", () => ({
 vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: vi.fn(async () => {}) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 afterEach(() => vi.clearAllMocks());
-async function setup() {
+async function setup(documentPath = "sections/supplement.tex") {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   const data = new TextEncoder().encode("%PDF-original").buffer;
   await act(async () =>
-    root.render(<PdfExportButton projectRoot="/paper" getPdf={() => data} />),
+    root.render(<PdfExportButton projectRoot="/paper" documentPath={documentPath} getPdf={() => data} />),
   );
   await act(async () =>
     host.querySelector<HTMLButtonElement>("button")!.click(),
@@ -57,7 +57,7 @@ it("offers high quality export by default and writes the optimized bytes", async
     expect(optimizePdf).toHaveBeenCalledWith("/paper", data, "high-quality");
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
-        defaultPath: expect.stringContaining("-high-quality.pdf"),
+        defaultPath: expect.stringMatching(/^supplement-.*-high-quality\.pdf$/),
       }),
     );
     expect(writeFile).toHaveBeenCalledWith("/tmp/export.pdf", bytes);
@@ -68,12 +68,12 @@ it("offers high quality export by default and writes the optimized bytes", async
 it("exports the selected compact profile", async () => {
   const bytes = new TextEncoder().encode("%PDF-small");
   vi.mocked(optimizePdf).mockResolvedValue({ bytes, reduced: true });
-  const { data, click, cleanup } = await setup();
+  const { data, click, cleanup } = await setup("papers\\manuscript.tex");
   try {
     await act(async () => document.querySelector<HTMLInputElement>('input[value="compact"]')!.click());
     await click("Export");
     expect(optimizePdf).toHaveBeenCalledWith("/paper", data, "compact");
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: expect.stringContaining("-compact.pdf") }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: expect.stringMatching(/^manuscript-.*-compact\.pdf$/) }));
     expect(writeFile).toHaveBeenCalledWith("/tmp/export.pdf", bytes);
   } finally {
     await cleanup();

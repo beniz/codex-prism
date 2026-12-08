@@ -29,6 +29,7 @@ import { backend, invoke } from "@/lib/backend";
 import {
   useDocumentStore,
   getCurrentPdfBytes,
+  getCurrentPdfRootId,
   selectPreviewRoot,
   hasPdfData,
 } from "@/stores/document-store";
@@ -183,7 +184,7 @@ export function PdfPreview() {
   const previewReady = useDocumentStore((s) => s.previewReady);
 
   // Derive pdfData from external cache, re-read whenever pdfRevision bumps
-  const mainPdfData = useMemo(() => getCurrentPdfBytes(), [pdfRevision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mainPdfData, mainPdfRoot] = useMemo(() => [getCurrentPdfBytes(), getCurrentPdfRootId()] as const, [pdfRevision]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep-alive: track which root files have PdfViewer instances alive (LRU order)
   const mainFile = useDocumentStore(selectPreviewRoot);
@@ -1398,6 +1399,7 @@ export function PdfPreview() {
               <div className="mx-1 @[34rem]/pv:block hidden h-4 w-px bg-border" />
               <PdfExportButton
                 projectRoot={projectRoot}
+                documentPath={visual.active ? visual.metadata.main : artifact?.main ?? mainPdfRoot}
                 getPdf={() => {
                   if (visual.active) return visual.bytes.current;
                   const data = pdfData;
