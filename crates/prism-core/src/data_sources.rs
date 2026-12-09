@@ -331,7 +331,7 @@ pub(crate) fn settings(
                 continue;
             }
             if crate::url_sources::kind(&source.kind) {
-                crate::url_sources::base(&source.path)?;
+                crate::url_sources::base(&source.kind, &source.path)?;
                 if source.connection_id.is_some() { return Err("URL sources cannot use an SSH profile".into()); }
                 continue;
             }

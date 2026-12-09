@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Paste web links with section anchors into project data sources. Preview readable content and let Codex follow public references with its available web tools.
+
 - Register HTTP resources and service APIs as project data sources. Chats can query live metrics and save figures or data into their proposals.
 
 - PDF exports use the previewed document’s filename, so a paper and its supplement have distinct suggested names.

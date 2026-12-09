@@ -43,8 +43,18 @@ pub(crate) async fn project_service(
     }
     if operation == "url_source_test" {
         let kind = args["kind"].as_str().filter(|s|crate::url_sources::kind(s)).ok_or("Invalid connector")?;
-        let response = crate::url_sources::request(kind,args["path"].as_str().ok_or("Missing URL")?,&Value::Null).await?;
-        return Ok(json!({"status":response.status().as_u16()}));
+        let mut response = crate::url_sources::request(kind,args["path"].as_str().ok_or("Missing URL")?,&Value::Null).await?;
+        let status = response.status().as_u16();
+        if kind == "http" && response.status().is_success() {
+            let media = response.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
+            let Some(bytes) = crate::url_sources::bounded_body(&mut response).await? else {
+                return Ok(json!({"status":status}));
+            };
+            if let Some(doc) = crate::url_document::Document::read(&bytes, &media, response.url(), args["path"].as_str().unwrap_or("")) {
+                return Ok(json!({"status":status,"title":doc.title,"excerpt":doc.text[doc.offset..].trim().chars().take(300).collect::<String>(),"missingAnchor":doc.missing_anchor}));
+            }
+        }
+        return Ok(json!({"status":status}));
     }
     if operation == "source_test" {
         if !project_id.is_empty() { projects::get(&app, &project_id)?; }

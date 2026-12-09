@@ -50,7 +50,7 @@ struct Scope {
     settings: Settings,
     workspace: PathBuf,
     cancel: watch::Receiver<bool>,
-    responses: Arc<Mutex<HashMap<String, (String, Vec<u8>)>>>,
+    responses: Arc<Mutex<HashMap<String, (String, Vec<u8>, Option<String>)>>>,
     scratch_connections: Arc<Mutex<HashSet<String>>>,
 }
 impl Scope {
@@ -297,6 +297,7 @@ async fn cancelled(receiver: &mut watch::Receiver<bool>) {
 fn tools() -> Value {
     json!({"tools":[
         {"name":"url_request","description":"Read a registered URL or query a Service API. Use relative endpoints with optional query string. Inspect the preview or import the exact bytes.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"method":{"enum":["GET","POST"]},"endpoint":{"type":"string"},"body":{}},"required":["sourceId"],"additionalProperties":false}},
+        {"name":"url_read","description":"Read another portion of a cached web document. Use nextOffset to continue or 0 to start at the beginning.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"handle":{"type":"string"},"offset":{"type":"integer","minimum":0}},"required":["sourceId","handle","offset"],"additionalProperties":false}},
         {"name":"url_import","description":"Save a fetched response into this proposal without overwriting files.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"handle":{"type":"string"},"destination":{"type":"string"}},"required":["sourceId","handle","destination"],"additionalProperties":false}},
         {"name":"remote_research","description":"Ask a dedicated remote Codex agent to inspect a registered SSH data source or compute results. The agent must not modify sources. Returns a cited summary and temporary scratch artifact paths. Import needed artifacts in this turn; does not edit the local document.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"prompt":{"type":"string"}},"required":["sourceId","prompt"],"additionalProperties":false}},
         {"name":"remote_import","description":"Copy a remote source file or returned scratch artifact into this chat's local proposal. Maximum 8 MiB, no overwrites. Use project-relative LaTeX paths afterwards.","inputSchema":{"type":"object","properties":{"sourceId":{"type":"string"},"path":{"type":"string"},"destination":{"type":"string"}},"required":["sourceId","path","destination"],"additionalProperties":false}}
@@ -343,6 +344,15 @@ fn scratch(scope: &Scope) -> String {
         scope.proposal.id, scope.proposal.generation
     )
 }
+fn document_page(text: &str, offset: usize) -> Result<Value, String> {
+    let tail = text.get(offset..).ok_or("Invalid document offset")?;
+    let end = tail
+        .char_indices()
+        .nth(8000)
+        .map(|(i, _)| i)
+        .unwrap_or(tail.len());
+    Ok(json!({"preview":&tail[..end],"nextOffset":(end<tail.len()).then_some(offset+end)}))
+}
 async fn tool(scope: &Scope, params: &Value) -> Result<Value, String> {
     let args = &params["arguments"];
     let source = scope
@@ -364,35 +374,71 @@ async fn tool(scope: &Scope, params: &Value) -> Result<Value, String> {
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or("")
                     .to_owned();
-                let mut bytes = Vec::new();
-                while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
-                    if bytes.len() + chunk.len() > MAX_IMPORT {
-                        return Err("Response exceeds 8 MiB".into());
-                    }
-                    bytes.extend(chunk);
-                }
+                let bytes = crate::url_sources::bounded_body(&mut response)
+                    .await?
+                    .ok_or("Response exceeds 8 MiB")?;
                 scope.current()?;
-                let preview = std::str::from_utf8(&bytes)
-                    .ok()
-                    .map(|s| s.chars().take(8000).collect::<String>());
+                let document = if source.kind == "http" && (200..300).contains(&status) {
+                    crate::url_document::Document::read(
+                        &bytes,
+                        &media,
+                        response.url(),
+                        &source.path,
+                    )
+                } else {
+                    None
+                };
                 let handle = uuid::Uuid::new_v4().to_string();
-                let result = json!({"status":status,"mediaType":media,"handle":handle,"preview":preview,"bytes":bytes.len(),"retrievedAt":chrono::Utc::now().to_rfc3339()});
+                let mut result = json!({"status":status,"mediaType":media,"handle":handle,"bytes":bytes.len(),"retrievedAt":chrono::Utc::now().to_rfc3339()});
+                if let Some(doc) = &document {
+                    result["title"] = json!(doc.title);
+                    result["missingAnchor"] = json!(doc.missing_anchor);
+                    result["offset"] = json!(doc.offset);
+                    let page = document_page(&doc.text, doc.offset)?;
+                    result["preview"] = page["preview"].clone();
+                    result["nextOffset"] = page["nextOffset"].clone();
+                } else if source.kind == "serviceApi" {
+                    result["preview"] = json!(std::str::from_utf8(&bytes)
+                        .ok()
+                        .map(|s| s.chars().take(8000).collect::<String>()));
+                } else {
+                    result["previewUnavailable"] = json!(true);
+                }
+                let text = document.map(|doc| doc.text);
                 let mut cache = scope.responses.lock().map_err(|e| e.to_string())?;
                 if cache.len() >= 128
-                    || bytes.len() + cache.values().map(|(_, b)| b.len()).sum::<usize>()
+                    || bytes.len()
+                        + text.as_ref().map_or(0, String::len)
+                        + cache
+                            .values()
+                            .map(|(_, b, t)| b.len() + t.as_ref().map_or(0, String::len))
+                            .sum::<usize>()
                         > 32 * 1024 * 1024
                 {
                     return Err("Turn response cache is full".into());
                 }
-                cache.insert(handle, (source.id.clone(), bytes));
+                cache.insert(handle, (source.id.clone(), bytes, text));
                 return Ok(result);
+            }
+            Some("url_read") => {
+                let cache = scope.responses.lock().map_err(|e| e.to_string())?;
+                let text = cache
+                    .get(args["handle"].as_str().ok_or("Missing handle")?)
+                    .filter(|(id, _, _)| id == &source.id)
+                    .and_then(|(_, _, text)| text.as_ref())
+                    .ok_or("Unknown document handle")?;
+                let offset = args["offset"]
+                    .as_u64()
+                    .and_then(|n| usize::try_from(n).ok())
+                    .ok_or("Invalid offset")?;
+                return document_page(text, offset);
             }
             Some("url_import") => {
                 let destination = args["destination"].as_str().ok_or("Missing destination")?;
                 let cache = scope.responses.lock().map_err(|e| e.to_string())?;
-                let (_, bytes) = cache
+                let (_, bytes, _) = cache
                     .get(args["handle"].as_str().ok_or("Missing handle")?)
-                    .filter(|(id, _)| id == &source.id)
+                    .filter(|(id, _, _)| id == &source.id)
                     .ok_or("Unknown response handle")?;
                 import_file(&scope.workspace, destination, bytes)?;
                 return Ok(json!({"path":destination,"bytes":bytes.len()}));
@@ -806,7 +852,10 @@ mod tests {
         )
         .await
         .unwrap();
-        server.await.unwrap(); // Import and build after the server exits.
+        server.await.unwrap(); // Read, import and build after the server exits.
+        let page=tool(&scope,&json!({"name":"url_read","arguments":{"sourceId":id,"handle":result["handle"],"offset":2}})).await.unwrap();
+        assert_eq!(page["preview"],"12");
+        assert!(page["nextOffset"].is_null());
         let import = json!({"name":"url_import","arguments":{"sourceId":id,"handle":result["handle"],"destination":"figures/metrics.csv"}});
         tool(&scope, &import).await.unwrap();
         assert!(tool(&scope, &import).await.is_err());

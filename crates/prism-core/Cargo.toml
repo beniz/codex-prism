@@ -6,6 +6,9 @@ rust-version = "1.89"
 publish = false
 
 [dependencies]
+html5ever = "0.38"
+regex = "1"
+percent-encoding = "2"
 tempfile = "3"
 base64 = "0.22"
 futures-util = { version = "0.3", features = ["sink"] }

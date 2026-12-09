@@ -216,7 +216,7 @@ pub(crate) fn augment(settings: &Settings, root: &Path, prompt: &str) -> Result<
                 .ok_or("Source removed")?;
             if crate::url_sources::kind(&source.kind) {
                 if !whole_source { return Err("Select the whole URL source".into()); }
-                resolved.push(json!({"reference":reference,"sourceId":source.id,"sourceKind":source.kind,"url":source.path,"instruction":"Use url_request to consult this source."}));
+                resolved.push(json!({"reference":reference,"sourceId":source.id,"sourceKind":source.kind,"url":source.path,"instruction":if source.kind == "http" { "Consult url_request or open the original public URL and follow relevant links with available web tools. Keep private and local URLs out of external search." } else { "Use url_request to consult this API." }}));
                 continue;
             }
             if source.connection_id.is_some() {

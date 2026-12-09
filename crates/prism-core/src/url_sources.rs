@@ -6,15 +6,18 @@ pub(crate) fn kind(value: &str) -> bool {
     matches!(value, "http" | "serviceApi")
 }
 
-pub(crate) fn base(path: &str) -> Result<Url, String> {
+pub(crate) fn base(kind: &str, path: &str) -> Result<Url, String> {
     let url = Url::parse(path).map_err(|e| e.to_string())?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
-        || url.fragment().is_some()
+        || (kind == "serviceApi" && url.fragment().is_some())
     {
-        return Err("Enter an HTTP(S) URL without credentials or a fragment".into());
+        return Err(
+            "Enter an HTTP(S) URL without credentials (Service API bases also exclude fragments)"
+                .into(),
+        );
     }
     Ok(url)
 }
@@ -42,7 +45,25 @@ pub(crate) async fn request(
     path: &str,
     args: &Value,
 ) -> Result<reqwest::Response, String> {
-    let base = base(path)?;
+    let mut base = base(kind, path)?;
+    base.set_fragment(None);
+    if kind == "http"
+        && base.query().is_none()
+        && base.origin().ascii_serialization() == "https://github.com"
+    {
+        let segments: Vec<_> = base.path().trim_start_matches('/').split('/').collect();
+        if segments.len() >= 5 && segments[2] == "blob" {
+            let path = format!(
+                "/{}/{}/{}",
+                segments[0],
+                segments[1],
+                segments[3..].join("/")
+            );
+            base.set_host(Some("raw.githubusercontent.com"))
+                .map_err(|e| e.to_string())?;
+            base.set_path(&path);
+        }
+    }
     let api = kind == "serviceApi";
     let mut url = base.clone();
     if let Some(endpoint) = args["endpoint"].as_str().filter(|s| !s.is_empty()) {
@@ -79,7 +100,30 @@ pub(crate) async fn request(
             .body(args.get("body").unwrap_or(&Value::Null).to_string()),
         _ => return Err("Use GET or a Service API JSON POST".into()),
     };
+    let request = if api {
+        request
+    } else {
+        request
+            .header(
+                "Accept",
+                "text/html,application/xhtml+xml",
+            )
+            .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36")
+    };
     request.send().await.map_err(|e| e.to_string())
+}
+
+pub(crate) async fn bounded_body(
+    response: &mut reqwest::Response,
+) -> Result<Option<Vec<u8>>, String> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if bytes.len() + chunk.len() > 8 * 1024 * 1024 {
+            return Ok(None);
+        }
+        bytes.extend(chunk);
+    }
+    Ok(Some(bytes))
 }
 
 #[cfg(test)]
@@ -87,7 +131,7 @@ mod tests {
     use super::*;
     #[test]
     fn restricts_api_scope() {
-        let root = base("http://localhost:8097/api").unwrap();
+        let root = base("serviceApi", "http://localhost:8097/api").unwrap();
         for path in [
             "/api2",
             "/api/%252e",
@@ -140,6 +184,32 @@ mod fixtures {
             assert_eq!(response.bytes().await.unwrap().as_ref(), b"[0.4,0.2]");
         }
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires PRISM_TEST_DOCUMENT_URL and PRISM_TEST_DOCUMENT_TEXT"]
+    async fn live_url_document() {
+        let path = std::env::var("PRISM_TEST_DOCUMENT_URL").unwrap();
+        let needle = std::env::var("PRISM_TEST_DOCUMENT_TEXT").unwrap();
+        let response = request("http", &path, &Value::Null)
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        let media = response.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let url = response.url().clone();
+        let bytes = response.bytes().await.unwrap();
+        let doc = crate::url_document::Document::read(&bytes, &media, &url, &path)
+            .expect("Readable document");
+        assert!(!doc.missing_anchor);
+        assert!(doc.text[doc.offset..]
+            .chars()
+            .take(8000)
+            .collect::<String>()
+            .contains(&needle));
     }
 
     #[tokio::test]

@@ -124,7 +124,7 @@ For the third example, add the paper in project settings first, then type `@` an
 | Reuse a prompt | Press Up in an empty composer; Down returns through history. |
 | Save a manual recovery point | History → Save checkpoint. |
 
-**URL sources.** Choose **Generic HTTP** for one webpage, dataset, image, or PDF. Choose **Service API** for an API base URL reachable from your machine. For example, name a Visdom source `training`, enter `http://localhost:8097/`, and add guidance such as “POST JSON to win_data with eid and win to read a plot.” Select the source with `@` and ask the chat to compare runs, save the underlying metrics, and add a figure. Service APIs allow GET and JSON POST within the configured base path. Use a trusted, unauthenticated service. Figures saved with Keep can be compiled offline.
+**URL sources.** Choose **Generic HTTP** for a webpage, dataset, image, or PDF. Paste the original link, including a section anchor. **Test connection** previews readable text. Codex can open public sources and follow links when its web tools are available. Choose **Service API** for an API base URL reachable from your machine. For example, name a Visdom source `training`, enter `http://localhost:8097/`, and add guidance such as “POST JSON to win_data with eid and win to read a plot.” Select the source with `@` and ask the chat to compare runs, save the underlying metrics, and add a figure. Service APIs allow GET and JSON POST within the configured base path. Use a trusted, unauthenticated service. Figures saved with Keep can be compiled offline.
 
 ### Data-source references
 
