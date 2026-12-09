@@ -22,7 +22,11 @@ vi.mock("@/lib/template-preview-cache", () => ({
   isThumbnailFailed: () => true,
   generateThumbnail: vi.fn(async () => null),
 }));
-vi.mock("@/lib/data-sources", () => ({ getProjectSettings: vi.fn(async () => ({ revision: 1, instructions: "", sources: [] })), saveSourcesWithFiles: vi.fn(async (_id, _root, settings) => settings) }));
+vi.mock("@/lib/data-sources", async (original) => ({
+  ...await original<typeof import("@/lib/data-sources")>(),
+  getProjectSettings: vi.fn(async () => ({ revision: 1, instructions: "", sources: [] })),
+  saveSourcesWithFiles: vi.fn(async (_id, _root, settings) => settings),
+}));
 vi.mock("@/lib/mupdf/mupdf-client", () => ({ getMupdfClient: vi.fn() }));
 
 const library: TemplateLibrary = {
