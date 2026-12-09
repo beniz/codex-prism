@@ -182,6 +182,26 @@ async function edit(label: string, value: string) {
         'button[title^="https://example.org/model#2.3"] .bg-green-500',
       ),
   );
+  document
+    .querySelector<HTMLButtonElement>('[aria-label="Project settings"]')!
+    .click();
+  await pause();
+  await click("Add SSH connection");
+  const host = document.querySelector<HTMLInputElement>(
+    'input[aria-label="SSH host"]',
+  );
+  if (
+    !host ||
+    document.activeElement !== host ||
+    !button("Add SSH connection").parentElement?.nextElementSibling?.contains(
+      host,
+    ) ||
+    host.getBoundingClientRect().bottom > window.innerHeight
+  )
+    throw new Error(
+      "New SSH connection is not visible and focused above existing URL sources",
+    );
+  await edit("SSH host", "second-host");
   return {
     ok: true,
     checks: [

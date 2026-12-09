@@ -211,24 +211,15 @@ export function DataSourceEditor({
         setSettings={setSettings}
         disabled={disabled}
         onAddDirectory={() => void add(true)}
+        onAddUrl={addUrl}
         fileAction={
-          <>
-            <Button
-              variant="outline"
-              disabled={disabled || filesLocked}
-              onClick={() => void add(false)}
-            >
-              Add files
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled}
-              onClick={addUrl}
-            >
-              Add URL
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            disabled={disabled || filesLocked}
+            onClick={() => void add(false)}
+          >
+            Add files
+          </Button>
         }
       >
         {settings.sources.filter(isUrlSource).map(renderSource)}
