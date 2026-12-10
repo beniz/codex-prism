@@ -2,6 +2,7 @@
 //! Construct once per application and call `shutdown().await` before dropping the host runtime.
 mod api;
 mod codex;
+pub mod project_setup;
 mod collaboration;
 mod data_sources;
 mod url_document;
@@ -92,6 +93,7 @@ pub(crate) struct Inner {
     git_askpass: Mutex<Option<PathBuf>>,
     projects: projects::Projects,
     cache_cleanup: std::sync::mpsc::Sender<String>,
+    setup: project_setup::Sessions,
     codex: codex::CodexState,
     collaboration: collaboration::State,
     remote: source_mcp::State,
@@ -180,6 +182,7 @@ impl Backend {
                 git_askpass: Mutex::new(None),
                 projects: Default::default(),
                 cache_cleanup,
+                setup: Default::default(),
                 codex: Default::default(),
                 collaboration: Default::default(),
                 remote: Default::default(),
@@ -270,6 +273,7 @@ impl Backend {
     /// Release idle child processes before an installer may exit the process directly.
     /// Unlike shutdown, a failed installer handoff can reconnect and continue working.
     pub async fn cleanup_for_update(&self) {
+        self.inner.setup.clear();
         source_mcp::shutdown(self).await;
         codex::shutdown(self).await;
         latex::cleanup_all_builds(&self.inner.latex).await;
@@ -305,6 +309,7 @@ impl Backend {
             }
             idle.await;
         }
+        self.inner.setup.clear();
         source_mcp::shutdown(self).await;
         codex::shutdown(self).await;
         latex::cleanup_all_builds(&self.inner.latex).await;

@@ -1,4 +1,5 @@
-import { backend } from "./backend";
+import { validateParent } from "./project-setup";
+import { backend, invoke } from "./backend";
 import { exists, join, mkdir, writeTextFile } from "./backend/desktop-host";
 import {
   getProjectSettings,
@@ -24,6 +25,7 @@ export interface CreationAttempt {
   importedFiles?: string[];
   sessionStarted?: boolean;
 }
+export class ProjectParentError extends Error {}
 export class ProjectCreationNameError extends Error {}
 
 async function writeMissing(path: string, content: string) {
@@ -44,11 +46,17 @@ export async function createProject(
 ): Promise<void> {
   const error = getProjectNameError(request.name);
   if (error) throw new ProjectCreationNameError(error);
+  try {
+    await validateParent(request.parentDirectory);
+  } catch (error) {
+    throw new ProjectParentError(String(error));
+  }
   const { template } = request;
   const path = await join(
     request.parentDirectory,
     normalizeProjectName(request.name),
   );
+  await invoke("allow_project_directory", { rootPath: path });
   const key = JSON.stringify([
     template.id,
     template.source === "private" ? template.revision : "builtin",
@@ -67,7 +75,7 @@ export async function createProject(
         template.revision,
         path,
       );
-    else await mkdir(path, { recursive: true });
+    else await mkdir(path);
     Object.assign(attempt, {
       path,
       templateKey: key,
@@ -115,7 +123,15 @@ export async function createProject(
   ];
   sourcesSaved(saved);
 
-  if (request.purpose.trim()) {
+  useProjectStore.getState().addRecentProject(path);
+  const opening = useDocumentStore
+    .getState()
+    .openProject(path, template.mainFileName);
+  const generation = useDocumentStore.getState().openingGeneration;
+  await opening;
+  if (useDocumentStore.getState().openingGeneration !== generation) return;
+
+  if (request.purpose.trim() && !attempt.sessionStarted) {
     const guidance = templateInitialInstructions(template);
     const prompt = [
       `## New ${template.name} Project`,
@@ -134,12 +150,8 @@ export async function createProject(
       guidance.instructions,
     ].join("\n");
     const chat = useAgentChatStore.getState();
-    if (!attempt.sessionStarted) {
-      chat.newSession();
-      attempt.sessionStarted = true;
-    }
+    chat.newSession();
+    attempt.sessionStarted = true;
     chat.setPendingInitialPrompt(prompt);
   }
-  useProjectStore.getState().addRecentProject(path);
-  await useDocumentStore.getState().openProject(path, template.mainFileName);
 }

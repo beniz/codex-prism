@@ -36,21 +36,18 @@ pub(crate) fn unix_path(s: &str) -> bool {
         && !s.contains(['\0', '\n', '\r'])
         && !s.split('/').any(|p| p == "." || p == "..")
 }
+pub(crate) fn validate_host(host: &str) -> Result<(), String> {
+    if host.is_empty() || host.starts_with('-') || !host.chars().all(|c| c.is_ascii_alphanumeric() || "._-@:".contains(c)) {
+        return Err("Enter an SSH host alias or user@host (without options)".into());
+    }
+    Ok(())
+}
 impl SshConnection {
     pub(crate) fn validate(&self) -> Result<(), String> {
         uuid::Uuid::parse_str(&self.id).map_err(|_| "Invalid SSH connection ID")?;
-        if self.name.trim().is_empty()
-            || self.host.is_empty()
-            || self.host.starts_with('-')
-            || !self
-                .host
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "._-@:".contains(c))
-        {
-            return Err(
-                "Enter a connection name and an SSH host alias or user@host (without options)"
-                    .into(),
-            );
+        validate_host(&self.host)?;
+        if self.name.trim().is_empty() {
+            return Err("Enter a connection name".into());
         }
         for path in [&self.socket, &self.token_file] {
             if !path.is_empty() && !unix_path(path) {

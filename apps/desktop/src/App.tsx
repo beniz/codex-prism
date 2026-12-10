@@ -1,3 +1,4 @@
+import { useInitialProjectTask } from "@/hooks/use-initial-project-task";
 import { ThemeProvider, useTheme } from "next-themes";
 import { ErrorBoundary } from "react-error-boundary";
 import { Toaster } from "@/components/ui/sonner";
@@ -77,8 +78,7 @@ function NativeWindowThemeBridge() {
 
 function WorkspaceWithAgent() {
   const projectRoot = useDocumentStore((s) => s.projectRoot);
-  const initialized = useDocumentStore((s) => s.initialized);
-  const restoringChats = useAgentChatStore((s) => s.restoringChats);
+  useInitialProjectTask();
   const chatProjectRef = useRef<string | null>(null);
 
   // Update window title
@@ -94,19 +94,6 @@ function WorkspaceWithAgent() {
     chatProjectRef.current = projectRoot;
     useAgentChatStore.getState().resetForProject(projectRoot ?? null);
   }, [projectRoot]);
-
-  // Consume pending initial prompt from project wizard
-  useEffect(() => {
-    if (!initialized || restoringChats) return;
-    // Delay to let AgentChatDrawer mount and register event listeners
-    const timer = setTimeout(() => {
-      const prompt = useAgentChatStore.getState().consumePendingInitialPrompt();
-      if (prompt) {
-        useAgentChatStore.getState().sendPrompt(prompt);
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [initialized, restoringChats]);
 
   return <WorkspaceLayout />;
 }

@@ -150,7 +150,7 @@ impl Connection {
             .map_err(|_| "Codex disconnected".to_string())?
     }
 }
-fn executable(app: &crate::Backend) -> Result<String, String> {
+pub(crate) fn executable(app: &crate::Backend) -> Result<String, String> {
     let p = projects::data_dir(app)?.join("codex-path.txt");
     let configured = std::fs::read_to_string(p).unwrap_or_default();
     if !configured.trim().is_empty() {
