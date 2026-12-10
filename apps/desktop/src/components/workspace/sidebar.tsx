@@ -416,6 +416,29 @@ export function Sidebar({
   const closeProject = useDocumentStore((s) => s.closeProject);
   const refreshFiles = useDocumentStore((s) => s.refreshFiles);
   const projectRoot = useDocumentStore((s) => s.projectRoot);
+  const historyHead = useHistoryStore(s =>
+    s.projectRoot === projectRoot ? s.snapshots[0]?.id : undefined);
+  const [gitStatus, setGitStatus] = useState<{root: string; paths: Set<string>}>();
+  useEffect(() => {
+    if (!projectRoot || !historyHead) return;
+    let active = true;
+    let request = 0;
+    const paths = files.filter(f => ["tex", "bib", "style"].includes(f.type) && !f.isDirty)
+      .map(f => f.relativePath);
+    const refresh = async () => {
+      const current = ++request;
+      try {
+        const changed = paths.length ? await invoke<string[]>("history_uncommitted_files", { projectRoot, paths }) : [];
+        if (active && current === request) setGitStatus({root: projectRoot, paths: new Set(changed)});
+      } catch {
+        if (active && current === request) setGitStatus(undefined);
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [projectRoot, historyHead, files]);
+  const uncommitted = historyHead && gitStatus?.root === projectRoot ? gitStatus.paths : undefined;
   const folders = useDocumentStore((s) => s.folders);
   const [isRefreshingFiles, setIsRefreshingFiles] = useState(false);
   const refreshFilesInFlightRef = useRef<Promise<void> | null>(null);
@@ -1276,6 +1299,7 @@ export function Sidebar({
                         {tree.map((node) => (
                           <FileTreeNode
                             key={node.relativePath}
+                            uncommitted={uncommitted}
                             node={node}
                             depth={0}
                             activeFileId={activeFileId}
@@ -1646,6 +1670,7 @@ function DroppableFolder({
 // ─── File Tree Node ───
 
 interface FileTreeNodeProps {
+  uncommitted?: Set<string>;
   node: TreeNode;
   depth: number;
   activeFileId: string;
@@ -1670,6 +1695,7 @@ interface FileTreeNodeProps {
 }
 
 function FileTreeNode({
+  uncommitted,
   node,
   depth,
   activeFileId,
@@ -1769,6 +1795,7 @@ function FileTreeNode({
           node.children.map((child) => (
             <FileTreeNode
               key={child.relativePath}
+              uncommitted={uncommitted}
               node={child}
               depth={depth + 1}
               activeFileId={activeFileId}
@@ -1827,10 +1854,12 @@ function FileTreeNode({
           >
             {getFileIcon(file)}
             <span className="min-w-0 flex-1 truncate">{node.name}</span>
-            {file.isDirty && (
+            {(file.isDirty || uncommitted?.has(file.relativePath)) && (
               <span
-                className="ml-auto size-2 shrink-0 rounded-full bg-blue-500"
-                title="Modified"
+                className={cn("ml-auto size-2 shrink-0 rounded-full", file.isDirty ? "bg-blue-500" : "bg-amber-500")}
+                title={file.isDirty ? "Unsaved edits" : "Saved locally · awaiting Git commit"}
+                role="img"
+                aria-label={file.isDirty ? "Unsaved edits" : "Saved locally · awaiting Git commit"}
               />
             )}
           </button>

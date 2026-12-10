@@ -8,6 +8,7 @@ const projectServices = new Set([
   "synctex_view",
   "history_init",
   "history_status",
+  "history_uncommitted_files",
   "history_set_prompt",
   "history_retry",
   "history_snapshot",

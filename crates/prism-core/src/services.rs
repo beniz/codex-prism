@@ -156,6 +156,10 @@ pub(crate) async fn project_service(
                         history::workflow::initialize(&root, Some(baseline))?;
                         Ok(Value::Null)
                     }
+                    "history_uncommitted_files" => {
+                        let paths: Vec<String> = serde_json::from_value(args["paths"].clone()).map_err(|e| e.to_string())?;
+                        Ok(json!(history::workflow::uncommitted_files(&root, &paths)?))
+                    }
                     "history_status" => history::workflow::status(&root),
                     "history_set_prompt" => {
                         history::workflow::set_prompt(
@@ -212,6 +216,7 @@ pub(crate) async fn project_service(
             })();
             if ![
                 "history_status",
+                "history_uncommitted_files",
                 "history_list",
                 "history_diff",
                 "history_file_at",

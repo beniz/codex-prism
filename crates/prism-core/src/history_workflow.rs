@@ -709,6 +709,49 @@ pub(crate) fn warn(root: &str, error: &str) {
         let _ = save(root, &s);
     }
 }
+/// Compare the visible source files on disk directly with the committed tree.
+pub(crate) fn uncommitted_files(root: &str, paths: &[String]) -> Result<Vec<String>, String> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let repo = open_repo(root)?;
+    let prefix = prefix(&repo, root)?;
+    let mut options = git2::DiffOptions::new();
+    options
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .disable_pathspec_match(true);
+    for path in paths {
+        let path = Path::new(path);
+        if !path
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+            || path.as_os_str().is_empty()
+        {
+            return Err("Invalid document path".into());
+        }
+        options.pathspec(prefix.join(path).to_string_lossy().replace('\\', "/"));
+    }
+    let tree = head(&repo)
+        .map(|commit| commit.tree())
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let diff = repo
+        .diff_tree_to_workdir(tree.as_ref(), Some(&mut options))
+        .map_err(|e| e.to_string())?;
+    Ok(diff
+        .deltas()
+        .filter_map(|delta| {
+            delta
+                .new_file()
+                .path()?
+                .strip_prefix(&prefix)
+                .ok()
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+        })
+        .collect())
+}
+
 pub(crate) fn status(root: &str) -> Result<serde_json::Value, String> {
     let s = state(root)?;
     let repo = open_repo(root)?;
@@ -910,6 +953,36 @@ mod tests {
         fs::write(d.path().join("other.tex"), b"unchanged").unwrap();
         initialize(d.path().to_str().unwrap(), None).unwrap();
         d
+    }
+    #[test]
+    fn sidebar_compares_saved_sources_to_head_in_project_scope() {
+        let d = fixture();
+        let root = d.path().to_str().unwrap();
+        let names = vec!["main.tex".into(), "other.tex".into()];
+        assert!(uncommitted_files(root, &names).unwrap().is_empty());
+        fs::write(d.path().join("main.tex"), "hand edit").unwrap();
+        let repo = open_repo(root).unwrap();
+        let mut index = repo.index().unwrap();
+        index.add_path(Path::new("main.tex")).unwrap();
+        index.write().unwrap();
+        assert_eq!(uncommitted_files(root, &names).unwrap(), ["main.tex"]);
+        fs::write(d.path().join("main.tex"), "before").unwrap();
+        assert!(uncommitted_files(root, &names).unwrap().is_empty());
+        index.add_path(Path::new("main.tex")).unwrap();
+        index.write().unwrap();
+        let sub = d.path().join("nested");
+        fs::create_dir(&sub).unwrap();
+        fs::write(sub.join("part[1].tex"), "draft").unwrap();
+        assert_eq!(
+            uncommitted_files(sub.to_str().unwrap(), &["part[1].tex".into()]).unwrap(),
+            ["part[1].tex"]
+        );
+        checkpoint(root, "checkpoint", None).unwrap();
+        assert!(
+            uncommitted_files(sub.to_str().unwrap(), &["part[1].tex".into()])
+                .unwrap()
+                .is_empty()
+        );
     }
     fn contents(repo: &Repository, path: &str) -> Vec<u8> {
         let tree = head(repo).unwrap().tree().unwrap();
