@@ -77,22 +77,25 @@ export function DataSourceEditor({
   }
   function renderSource(source: DataSource) {
     return (
-      <div key={source.id} className="rounded border p-2">
-        <div className="flex gap-2">
-          <input
-            aria-label="Source name"
-            className="min-w-0 flex-1 rounded border bg-background p-1"
-            disabled={disabled}
-            value={source.name}
-            onChange={(e) =>
-              setSettings((old) => ({
-                ...old,
-                sources: old.sources.map((s) =>
-                  s.id === source.id ? { ...s, name: e.target.value } : s,
-                ),
-              }))
-            }
-          />
+      <div key={source.id} className="space-y-2 rounded border p-2">
+        <div className="flex items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-1 text-xs">
+            <span className="source-field-label">Source name</span>
+            <input
+              aria-label="Source name"
+              className="min-w-0 rounded border bg-background p-1 text-sm"
+              disabled={disabled}
+              value={source.name}
+              onChange={(e) =>
+                setSettings((old) => ({
+                  ...old,
+                  sources: old.sources.map((s) =>
+                    s.id === source.id ? { ...s, name: e.target.value } : s,
+                  ),
+                }))
+              }
+            />
+          </label>
           <Button
             variant="ghost"
             disabled={disabled}
@@ -108,9 +111,10 @@ export function DataSourceEditor({
         </div>
         {isUrlSource(source) ? (
           <div className="grid gap-2 text-xs">
-            <label>
-              Connector{" "}
+            <label className="grid gap-1">
+              <span className="source-field-label">Connector</span>
               <select
+                className="rounded border bg-background p-1 text-sm"
                 disabled={disabled}
                 value={source.kind}
                 onChange={(e) =>
@@ -124,7 +128,7 @@ export function DataSourceEditor({
               </select>
             </label>
             <label className="grid gap-1">
-              Source URL
+              <span className="source-field-label">Source URL</span>
               <input
                 ref={(input) => {
                   if (input && pendingUrlFocus.current === source.id) {
@@ -147,19 +151,23 @@ export function DataSourceEditor({
                   Agents can send GET and JSON POST requests under this URL. A
                   POST can change remote data.
                 </p>
-                <textarea
-                  aria-label="API guidance"
-                  placeholder="Optional API guidance or endpoint hints"
-                  disabled={disabled}
-                  value={settings.apiGuidance?.[source.id] ?? ""}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setSettings((old) => ({
-                      ...old,
-                      apiGuidance: { ...old.apiGuidance, [source.id]: value },
-                    }));
-                  }}
-                />
+                <label className="grid gap-1">
+                  <span className="source-field-label">API guidance</span>
+                  <textarea
+                    className="rounded border bg-background p-1 text-sm"
+                    aria-label="API guidance"
+                    placeholder="Optional API guidance or endpoint hints"
+                    disabled={disabled}
+                    value={settings.apiGuidance?.[source.id] ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setSettings((old) => ({
+                        ...old,
+                        apiGuidance: { ...old.apiGuidance, [source.id]: value },
+                      }));
+                    }}
+                  />
+                </label>
               </>
             )}
             <Button
@@ -180,7 +188,10 @@ export function DataSourceEditor({
           </div>
         ) : (
           <p className="break-all text-muted-foreground text-xs">
-            {source.kind === "file" ? "File" : "Directory"} · {source.path}
+            <span className="source-field-label">
+              {source.kind === "file" ? "File" : "Directory"}
+            </span>{" "}
+            · {source.path}
           </p>
         )}
         {settings.completionAliases?.[

@@ -70,7 +70,7 @@ export function ProjectInstructions({ projectId, projectName, renameProject }: {
           {renameError && <p role="alert" className="text-sm text-destructive">{renameError}</p>}
         </div>}
         <section className="space-y-2" aria-label="Data sources">
-          <h3 ref={sourcesHeading} tabIndex={-1} className="font-medium text-sm">Data sources</h3>
+          <h3 ref={sourcesHeading} tabIndex={-1} className="source-field-label text-sm">Data sources</h3>
           <DataSourceEditor projectId={projectId} settings={settings} setSettings={setSettings} files={files} setFiles={setFiles} disabled={loading || busy} filesLocked={filesLocked} />
         </section>
         <label htmlFor="project-shared-prompt" className="text-sm font-medium">Shared project prompt</label>

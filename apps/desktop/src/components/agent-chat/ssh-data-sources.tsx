@@ -101,9 +101,11 @@ export function SshDataSources({
         disabled={disabled}
         className="space-y-2 rounded-md border p-3"
       >
-        <legend className="px-1 font-medium text-sm">SSH connection</legend>
+        <legend className="source-field-label px-1 text-sm">
+          SSH connection
+        </legend>
         <label className="block text-xs">
-          Connection name
+          <span className="source-field-label">Connection name</span>
           <input
             aria-label="SSH connection name"
             className="mt-1 w-full rounded border bg-background p-1 text-sm"
@@ -112,7 +114,7 @@ export function SshDataSources({
           />
         </label>
         <label className="block text-xs">
-          SSH host or alias
+          <span className="source-field-label">SSH host or alias</span>
           <input
             ref={(input) => {
               if (input && pendingHostFocus.current === connection.id) {
@@ -129,12 +131,12 @@ export function SshDataSources({
           />
         </label>
         <details>
-          <summary className="cursor-pointer text-xs">
+          <summary className="source-field-label cursor-pointer text-xs">
             Connection options
           </summary>
           <div className="mt-2 space-y-2">
             <label className="block text-xs">
-              Transport
+              <span className="source-field-label">Transport</span>
               <select
                 aria-label="SSH transport"
                 className="ml-2 rounded border bg-background p-1"
@@ -153,7 +155,9 @@ export function SshDataSources({
             {connection.port == null ? (
               <>
                 <label className="block text-xs">
-                  Remote Codex executable
+                  <span className="source-field-label">
+                    Remote Codex executable
+                  </span>
                   <input
                     aria-label="Remote Codex executable"
                     className="mt-1 w-full rounded border bg-background p-1 text-sm"
@@ -165,7 +169,9 @@ export function SshDataSources({
                   />
                 </label>
                 <label className="block text-xs">
-                  Remote control socket
+                  <span className="source-field-label">
+                    Remote control socket
+                  </span>
                   <input
                     aria-label="Remote control socket"
                     className="mt-1 w-full rounded border bg-background p-1 text-sm"
@@ -180,7 +186,9 @@ export function SshDataSources({
             ) : (
               <>
                 <label className="block text-xs">
-                  Remote loopback port
+                  <span className="source-field-label">
+                    Remote loopback port
+                  </span>
                   <input
                     aria-label="Remote loopback port"
                     type="number"
@@ -196,7 +204,9 @@ export function SshDataSources({
                   />
                 </label>
                 <label className="block text-xs">
-                  Remote token file (optional)
+                  <span className="source-field-label">
+                    Remote token file (optional)
+                  </span>
                   <input
                     aria-label="Remote token file"
                     className="mt-1 w-full rounded border bg-background p-1 text-sm"
@@ -219,7 +229,7 @@ export function SshDataSources({
               </p>
             )}
             <label className="block text-xs">
-              Remote source name
+              <span className="source-field-label">Remote source name</span>
               <input
                 aria-label="Remote source name"
                 className="mt-1 w-full rounded border bg-background p-1 text-sm"
@@ -235,7 +245,7 @@ export function SshDataSources({
               />
             </label>
             <label className="block text-xs">
-              Remote directory
+              <span className="source-field-label">Remote directory</span>
               <input
                 aria-label="Remote directory"
                 className="mt-1 w-full rounded border bg-background p-1 text-sm"

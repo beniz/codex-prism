@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Data-source settings distinguish field labels from editable values in both light and dark themes.
+
 - In Files, a blue dot marks unsaved edits and an amber dot marks saved LaTeX source changes awaiting a Git commit.
 
 - Paste web links with section anchors into project data sources. Preview readable content and let Codex follow public references with its available web tools.

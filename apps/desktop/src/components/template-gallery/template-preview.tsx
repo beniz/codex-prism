@@ -468,7 +468,7 @@ export function TemplatePreview() {
                 {/* Collapsible sections */}
                 <div className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/60 bg-card/30">
             <section className="space-y-2 p-4" aria-label="Data sources">
-              <h3 className="text-sm font-medium">Data sources</h3>
+              <h3 className="source-field-label text-sm">Data sources</h3>
               <DataSourceEditor settings={sourceSettings} setSettings={setSourceSettings} files={attachments} setFiles={setAttachments} disabled={isCreating} />
               {isDragOver && <p className="text-xs">Drop files to add data sources</p>}
             </section>
