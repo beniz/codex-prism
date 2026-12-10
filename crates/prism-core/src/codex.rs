@@ -222,7 +222,7 @@ async fn connection(app: &crate::Backend) -> Result<Arc<Connection>, String> {
         let mut completions = tokio::task::JoinSet::new();
         while let Ok(Some(line)) = lines.next_line().await {
             while completions.try_join_next().is_some() {}
-            let Ok(v) = serde_json::from_str::<Value>(&line) else {
+            let Ok(mut v) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
             if v.get("method").is_some() {
@@ -244,6 +244,9 @@ async fn connection(app: &crate::Backend) -> Result<Arc<Connection>, String> {
                     if let Ok(mut requests) = read.requests.lock() {
                         requests.insert(id.to_string(), v.clone());
                     }
+                }
+                if matches!(v["method"].as_str(), Some("item/started" | "item/completed")) {
+                    crate::remote_trace::tag_call(&mut v["params"]);
                 }
                 if v["method"] == "turn/started" {
                     if let (Some(thread), Some(turn)) = (

@@ -68,17 +68,6 @@ impl Scope {
             })
             .ok_or_else(|| "Remote tool belongs to an inactive proposal turn".into())
     }
-    fn event(&self, method: &str, mut params: Value) {
-        if let Ok(p) = self.current() {
-            params["threadId"] = json!(p.thread_id);
-            params["projectId"] = json!(p.project_id);
-            params["proposalId"] = json!(p.id);
-            params["generation"] = json!(p.generation);
-            let _ = self
-                .app
-                .emit_agent(json!({"method":method,"params":params}));
-        }
-    }
 }
 pub(crate) async fn start(
     app: &Backend,
@@ -637,10 +626,8 @@ async fn research_events(
     label: &str,
     arguments: &Value,
 ) -> Result<String, String> {
-    let item = format!("remote-{}", uuid::Uuid::new_v4());
     let mut trace = crate::remote_trace::Trace::new(&scope.app, scope.current()?, label, arguments);
     let mut summary = String::new();
-    scope.event("item/started", json!({"item":{"id":item,"type":"agentMessage","text":format!("Researching remote source: {label}…")}}));
     loop {
         let v = remote.event().await?;
         if *scope.cancel.borrow() { return Err("Remote research cancelled".into()); }
@@ -708,7 +695,6 @@ async fn research_events(
                     v["params"]["turn"]["error"]
                 ));
             }
-            scope.event("item/completed", json!({"item":{"id":item,"type":"agentMessage","text":format!("Remote research completed: {label}")}}));
             return Ok(summary);
         }
     }
@@ -1103,14 +1089,17 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(worker.await.unwrap().unwrap(), "Training complete\n");
-        let history = json!({"thread":{"turns":[{"id":"local-turn","items":[{"type":"mcpToolCall","tool":"remote_research","arguments":args},{"type":"agentMessage","text":"Local answer"}]}]}});
+        let history = json!({"thread":{"turns":[{"id":"local-turn","items":[{"id":"tool-call","type":"mcpToolCall","tool":"remote_research","arguments":args},{"type":"agentMessage","text":"Local answer"}]}]}});
         let mut wrong = history.clone();
         crate::remote_trace::restore(&app, &project.id, "other", &mut wrong);
-        assert_eq!(wrong, history);
+        assert_eq!(wrong["thread"]["turns"][0]["items"].as_array().unwrap().len(), 2);
         let mut restored = history;
         crate::remote_trace::restore(&app, &project.id, "local", &mut restored);
         let items = restored["thread"]["turns"][0]["items"].as_array().unwrap();
         assert_eq!(items.len(), 4);
+        assert_eq!(items[1]["remoteParentId"], "tool-call");
+        assert_eq!(items[1]["researchKey"], items[0]["researchKey"]);
+        assert!(items[1]["remoteRunId"].is_string());
         assert_eq!(items[1]["id"], delta["params"]["itemId"]);
         assert_eq!(items[1]["aggregatedOutput"], "epoch 5");
         assert_eq!(items[1]["exitCode"], 0);

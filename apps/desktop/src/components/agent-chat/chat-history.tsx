@@ -1,7 +1,16 @@
 import { beginActivity, type ActivityOwner } from "@/stores/activity-store";
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  memo,
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { ChatItem } from "@/stores/agent-chat-store";
-import { Message } from "./chat-message";
+import { historyRows } from "./research-history";
+import { Message, ResearchActivity } from "./chat-message";
 
 const PAGE_SIZE = 60;
 
@@ -16,14 +25,20 @@ export const ChatHistory = memo(function ChatHistory({
 }: {
   messages: ChatItem[];
   owner?: ActivityOwner;
-  retainedState?: { offset: number | null; count: number; characters: number; scroll: number; follow: boolean };
+  retainedState?: {
+    offset: number | null;
+    count: number;
+    characters: number;
+    scroll: number;
+    follow: boolean;
+  };
   progressive?: boolean;
   active?: boolean;
   viewport: RefObject<HTMLDivElement | null>;
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const previousHeight = useRef<number | null>(null);
-  const visible = messages.filter((m) => m.type !== "reasoning");
+  const visible = useMemo(() => historyRows(messages), [messages]);
   // Anchor an explicitly expanded history so streaming doesn't shift old messages out.
   const start = useRef<number | null>(retainedState?.offset ?? null);
   if (start.current === null && visible.length)
@@ -34,8 +49,14 @@ export const ChatHistory = memo(function ChatHistory({
   const count = visible.length - offset;
   const preparing = progressive && restoreScroll.current && rendered < count;
   useLayoutEffect(() => {
-    if (count > 0 && rendered >= count && restoreScroll.current && viewport.current) {
-      if (retainedState?.follow) viewport.current.scrollTop = viewport.current.scrollHeight;
+    if (
+      count > 0 &&
+      rendered >= count &&
+      restoreScroll.current &&
+      viewport.current
+    ) {
+      if (retainedState?.follow)
+        viewport.current.scrollTop = viewport.current.scrollHeight;
       restoreScroll.current = false;
     }
   }, [rendered, count, viewport]);
@@ -48,11 +69,17 @@ export const ChatHistory = memo(function ChatHistory({
   if (retainedState) {
     retainedState.offset = offset;
     retainedState.count = count;
-    retainedState.characters = visible.slice(offset).reduce((n, m) => n + (m.text?.length ?? 0), 0);
+    retainedState.characters = visible
+      .slice(offset)
+      .reduce((n, m) => n + (m.item?.text.length ?? 0), 0);
   }
   useEffect(() => {
     if (!active || rendered >= count) return;
-    const timer = window.setTimeout(() => { if (!preparing) previousHeight.current = viewport.current?.scrollHeight ?? null; setRendered(n => n + 1); }, 8);
+    const timer = window.setTimeout(() => {
+      if (!preparing)
+        previousHeight.current = viewport.current?.scrollHeight ?? null;
+      setRendered((n) => n + 1);
+    }, 8);
     return () => clearTimeout(timer);
   }, [active, rendered, count, preparing]);
 
@@ -68,7 +95,7 @@ export const ChatHistory = memo(function ChatHistory({
       {!preparing && offset > 0 && (
         <button
           type="button"
-          className="text-xs text-muted-foreground underline"
+          className="text-muted-foreground text-xs underline"
           onClick={() => {
             previousHeight.current = viewport.current?.scrollHeight ?? null;
             start.current = Math.max(0, offset - PAGE_SIZE);
@@ -78,12 +105,47 @@ export const ChatHistory = memo(function ChatHistory({
           Show earlier messages ({offset})
         </button>
       )}
-      {rendered < count && <p role="status" className="px-1 text-sm leading-relaxed text-muted-foreground">Loading conversation history…</p>}
-      <div aria-hidden={preparing || undefined} inert={preparing} className="space-y-4"
-        style={preparing ? { position: "absolute", insetInline: 0, top: 0, height: 0, overflow: "hidden", contain: "layout paint", visibility: "hidden", pointerEvents: "none" } : undefined}>
-      {visible.slice(Math.max(offset, visible.length - rendered)).map((item) => (
-        <Message key={item.id} item={item} />
-      ))}
+      {rendered < count && (
+        <p
+          role="status"
+          className="px-1 text-muted-foreground text-sm leading-relaxed"
+        >
+          Loading conversation history…
+        </p>
+      )}
+      <div
+        aria-hidden={preparing || undefined}
+        inert={preparing}
+        className="space-y-4"
+        style={
+          preparing
+            ? {
+                position: "absolute",
+                insetInline: 0,
+                top: 0,
+                height: 0,
+                overflow: "hidden",
+                contain: "layout paint",
+                visibility: "hidden",
+                pointerEvents: "none",
+              }
+            : undefined
+        }
+      >
+        {visible
+          .slice(Math.max(offset, visible.length - rendered))
+          .map((row) =>
+            row.children ? (
+              <ResearchActivity
+                key={row.id}
+                item={row.item}
+                source={row.source}
+                entries={row.children}
+              />
+            ) : (
+              <Message key={row.id} item={row.item} />
+            ),
+          )}
       </div>
     </>
   );

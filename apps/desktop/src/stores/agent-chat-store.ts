@@ -42,6 +42,9 @@ export interface PromptContextOverride {
   imageDataUrl?: string;
 }
 export interface ChatItem {
+  remoteRunId?: string;
+  remoteParentId?: string;
+  researchKey?: string;
   remoteSource?: string;
   id: string;
   type: string;
@@ -1317,7 +1320,14 @@ function toItem(item: any): ChatItem {
     JSON.stringify(item.changes ?? item.summary ?? item, null, 2);
   return {
     id: item.id,
-    ...(item.remoteSource ? { remoteSource: item.remoteSource } : {}),
+    ...(item.remoteSource
+      ? {
+          remoteSource: item.remoteSource,
+          remoteRunId: item.remoteRunId,
+          remoteParentId: item.remoteParentId,
+        }
+      : {}),
+    ...(item.researchKey ? { researchKey: item.researchKey } : {}),
     type: item.type === "plan" ? "proposedPlan" : item.type,
     status: item.status,
     ...(item.phase != null ? { phase: item.phase } : {}),
@@ -1356,6 +1366,18 @@ function reconcileItem(messages: ChatItem[], item: ChatItem): ChatItem[] {
     item.type === "userMessage" && previous
       ? { ...item, text: previous.text }
       : item;
+  // Keep the relative order of concurrent calls as their completion events arrive.
+  if (previous && (item.researchKey || item.remoteRunId)) {
+    return messages.map((m) =>
+      m.id === item.id
+        ? {
+            ...previous,
+            ...item,
+            remoteParentId: item.remoteParentId ?? previous.remoteParentId,
+          }
+        : m,
+    );
+  }
   return [
     ...messages.filter((m) => m.id !== item.id && m.id !== previous?.id),
     normalized,

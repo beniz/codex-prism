@@ -31,6 +31,31 @@ fn call_key(args: &Value) -> String {
     )
 }
 
+// The controller and the remote tool bridge observe the same call on separate
+// connections. Scope the argument fingerprint to its owning turn for live grouping.
+pub(crate) fn tag_call(params: &mut Value) {
+    let turn = &params["turnId"];
+    if let Some(key) = research_key(turn, &params["item"]) {
+        params["item"]["researchKey"] = json!(key);
+    }
+}
+
+fn research_key(turn: &Value, item: &Value) -> Option<String> {
+    (item["type"] == "mcpToolCall"
+        && item["tool"]
+            .as_str()
+            .is_some_and(|s| s.ends_with("remote_research")))
+    .then(|| live_key(turn, &item["arguments"]))
+}
+
+fn live_key(turn: &Value, arguments: &Value) -> String {
+    format!(
+        "{}:{}",
+        turn.as_str().unwrap_or_default(),
+        call_key(arguments)
+    )
+}
+
 fn tail(text: &str) -> &str {
     let mut start = text.len().saturating_sub(OUTPUT_LIMIT);
     while !text.is_char_boundary(start) {
@@ -44,6 +69,7 @@ pub(crate) struct Trace<'a> {
     owner: Proposal,
     label: &'a str,
     prefix: String,
+    research_key: String,
     journal: Option<File>,
     running: HashMap<String, Value>,
 }
@@ -65,7 +91,9 @@ impl<'a> Trace<'a> {
                 )))
                 .ok()
             });
+        let research_key = live_key(&json!(owner.turn_id), arguments);
         Self {
+            research_key,
             app,
             owner,
             label,
@@ -130,6 +158,8 @@ impl<'a> Trace<'a> {
                 }
                 item["id"] = json!(id);
                 item["remoteSource"] = json!(self.label);
+                item["remoteRunId"] = json!(self.prefix);
+                item["researchKey"] = json!(self.research_key);
                 if method == "item/started" {
                     self.running.insert(id, item.clone());
                 } else {
@@ -181,14 +211,23 @@ pub(crate) fn restore(app: &Backend, project: &str, thread: &str, history: &mut 
         return;
     };
     let directory = thread_directory(app, project, thread);
-    if !directory.is_dir() {
-        return;
-    }
+    let has_journals = directory.is_dir();
     for turn in turns {
         let Some(id) = turn["id"].as_str() else {
             continue;
         };
         let dir = turn_directory(&directory, id);
+        let turn_id = json!(id);
+        if let Some(items) = turn["items"].as_array_mut() {
+            for item in items {
+                if let Some(key) = research_key(&turn_id, item) {
+                    item["researchKey"] = json!(key);
+                }
+            }
+        }
+        if !has_journals {
+            continue;
+        }
         let Ok(entries) = fs::read_dir(dir) else {
             continue;
         };
@@ -218,10 +257,18 @@ pub(crate) fn restore(app: &Backend, project: &str, thread: &str, history: &mut 
             };
             let mut restored = Vec::new();
             let mut positions = HashMap::new();
+            // Older journals also encode the unique run ID in their filename.
+            let run_id = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .and_then(|s| s.splitn(3, '-').nth(2));
             for line in BufReader::new(file).lines().map_while(Result::ok) {
-                let Ok(item) = serde_json::from_str::<Value>(&line) else {
+                let Ok(mut item) = serde_json::from_str::<Value>(&line) else {
                     continue;
                 };
+                if let Some(id) = run_id {
+                    item["remoteRunId"] = json!(id);
+                }
                 let Some(id) = item["id"].as_str() else {
                     continue;
                 };
@@ -251,9 +298,13 @@ pub(crate) fn restore(app: &Backend, project: &str, thread: &str, history: &mut 
                     .as_str()
                     .is_some_and(|s| s.ends_with("remote_research")))
             .then(|| call_key(&item["arguments"]));
+            let parent = item["id"].clone();
             merged.push(item);
             if let Some(runs) = key.and_then(|key| grouped.get_mut(&key)) {
-                if let Some(run) = runs.pop_front() {
+                if let Some(mut run) = runs.pop_front() {
+                    for entry in &mut run {
+                        entry["remoteParentId"] = parent.clone();
+                    }
                     merged.extend(run);
                 }
             }
@@ -261,5 +312,26 @@ pub(crate) fn restore(app: &Backend, project: &str, thread: &str, history: &mut 
         // Some server versions omit arguments when hydrating old tool calls.
         merged.extend(grouped.into_values().flatten().flatten());
         *items = merged;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_journal_entries_gain_their_run_and_parent_when_reopened() {
+        let (_temp, app) = crate::test_backend();
+        let dir = turn_directory(&thread_directory(&app, "project", "thread"), "turn");
+        fs::create_dir_all(&dir).unwrap();
+        let args = json!({"sourceId":"cluster","prompt":"Run the benchmark"});
+        let filename = format!("0001-{}-remote-run.jsonl", call_key(&args));
+        fs::write(dir.join(filename), b"{\"id\":\"remote-run-note\",\"type\":\"agentMessage\",\"remoteSource\":\"Cluster\",\"text\":\"Progress\"}\n").unwrap();
+        let mut history = json!({"thread":{"turns":[{"id":"turn","items":[{"id":"call","type":"mcpToolCall","tool":"remote_research","arguments":args}]}]}});
+        restore(&app, "project", "thread", &mut history);
+        let note = &history["thread"]["turns"][0]["items"][1];
+        assert_eq!(note["remoteRunId"], "remote-run");
+        assert_eq!(note["remoteParentId"], "call");
+        assert_eq!(note["text"], "Progress");
     }
 }

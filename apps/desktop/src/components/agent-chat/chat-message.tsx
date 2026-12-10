@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -13,7 +14,9 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChatItem } from "@/stores/agent-chat-store";
 import {
+  type ActivityKind,
   activityPresentation,
+  remoteResearchName,
   activityState,
   commandLanguage,
 } from "@/lib/chat-activity";
@@ -65,6 +68,110 @@ const markdownComponents: Components = {
   ),
 };
 
+function ActivityDetails({
+  activity,
+}: {
+  activity: ReturnType<typeof activityPresentation>;
+}) {
+  return (
+    <>
+      {activity.detail && (
+        <div className="min-w-0 whitespace-pre-wrap break-words">
+          {activity.detail}
+        </div>
+      )}
+      {activity.urls.map((url) => (
+        <ChatLink
+          key={url}
+          href={url}
+          className="block break-all underline underline-offset-2 hover:text-foreground"
+          onClick={(event) => {
+            event.preventDefault();
+            void openExternal(url).catch((error) => toast.error(String(error)));
+          }}
+        >
+          {url}
+        </ChatLink>
+      ))}
+    </>
+  );
+}
+
+function ActivityDisclosure({
+  kind,
+  label,
+  item,
+  children,
+}: {
+  kind: ActivityKind;
+  label: string;
+  item?: ChatItem;
+  children: () => ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <details
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+      className="min-w-0 px-1 text-muted-foreground text-xs"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm py-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <ActivityLabel kind={kind} label={label} />
+        <span className="flex-1" />
+        {item && <ActivityStatus state={activityState(item)} />}
+        <ChevronRight
+          aria-hidden="true"
+          className={cn("size-4 shrink-0", expanded && "rotate-90")}
+        />
+      </summary>
+      {expanded && (
+        <div className="ml-2 space-y-3 border-l pt-1 pl-3">{children()}</div>
+      )}
+    </details>
+  );
+}
+
+export function ResearchActivity({
+  item,
+  source,
+  entries,
+}: {
+  item?: ChatItem;
+  source?: string;
+  entries: ChatItem[];
+}) {
+  const name = (item && remoteResearchName(item)) ?? "remote_research";
+  const args = item?.activity?.arguments;
+  const prompt = args?.prompt ?? args?.query ?? args?.q ?? args?.search_query;
+  return (
+    <ActivityDisclosure
+      kind="research"
+      label={source ? `${name} · ${source}` : name}
+      item={item}
+    >
+      {() => (
+        <>
+          {item &&
+            (typeof prompt === "string" &&
+            (prompt.length > 240 || prompt.includes("\n")) ? (
+              <ActivityDisclosure kind="research" label="Research prompt">
+                {() => (
+                  <div className="max-h-80 overflow-y-auto">
+                    <ActivityDetails activity={activityPresentation(item)} />
+                  </div>
+                )}
+              </ActivityDisclosure>
+            ) : (
+              <ActivityDetails activity={activityPresentation(item)} />
+            ))}
+          {entries.map((entry) => (
+            <Message key={entry.id} item={entry} />
+          ))}
+        </>
+      )}
+    </ActivityDisclosure>
+  );
+}
+
 export const Message = memo(function Message({ item: m }: { item: ChatItem }) {
   if (m.type === "reasoning") return null;
   if (m.type === "commandExecution") return <CommandActivity item={m} />;
@@ -74,6 +181,20 @@ export const Message = memo(function Message({ item: m }: { item: ChatItem }) {
     m.type !== "proposedPlan"
   ) {
     const activity = activityPresentation(m);
+    const label = m.remoteSource
+      ? `${activity.label} · ${m.remoteSource}`
+      : activity.label;
+    const body = <ActivityDetails activity={activity} />;
+    if (
+      (m.remoteSource || m.activity?.tool === "remote_import") &&
+      (activity.detail || activity.urls.length)
+    ) {
+      return (
+        <ActivityDisclosure kind={activity.kind} label={label} item={m}>
+          {() => body}
+        </ActivityDisclosure>
+      );
+    }
     return (
       <div
         className="space-y-1 px-1 text-muted-foreground text-xs"
@@ -81,36 +202,10 @@ export const Message = memo(function Message({ item: m }: { item: ChatItem }) {
         role="group"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <ActivityLabel
-            kind={activity.kind}
-            label={
-              m.remoteSource
-                ? `${activity.label} · ${m.remoteSource}`
-                : activity.label
-            }
-          />{" "}
+          <ActivityLabel kind={activity.kind} label={label} />{" "}
           <ActivityStatus state={activityState(m)} />
         </div>
-        {activity.detail && (
-          <div className="min-w-0 whitespace-pre-wrap break-words">
-            {activity.detail}
-          </div>
-        )}
-        {activity.urls.map((url) => (
-          <ChatLink
-            key={url}
-            href={url}
-            className="block break-all underline underline-offset-2 hover:text-foreground"
-            onClick={(event) => {
-              event.preventDefault();
-              void openExternal(url).catch((error) =>
-                toast.error(String(error)),
-              );
-            }}
-          >
-            {url}
-          </ChatLink>
-        ))}
+        {body}
       </div>
     );
   }
