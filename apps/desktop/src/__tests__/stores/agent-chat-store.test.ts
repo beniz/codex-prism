@@ -1736,3 +1736,61 @@ it("restores independent branch drafts and shares the project's model preference
     });
   }
 });
+
+it("streams a remote command into its owning chat and ignores other turns", async () => {
+  const local = useAgentChatStore.getState().tabs[0];
+  const owner = {
+    ...local,
+    id: "owner",
+    sessionId: "thread",
+    turnId: "turn",
+    isStreaming: true,
+  };
+  useAgentChatStore.setState({ tabs: [local, owner] });
+  const send = (method: string, values: object) =>
+    useAgentChatStore.getState().handleEvent({
+      method,
+      params: {
+        projectId: "p1",
+        threadId: "thread",
+        turnId: "turn",
+        remoteSource: "Cluster",
+        ...values,
+      },
+    });
+  const item = {
+    id: "remote-id",
+    type: "commandExecution",
+    command: "python analysis.py",
+    status: "inProgress",
+    aggregatedOutput: "",
+    remoteSource: "Cluster",
+  };
+  send("item/started", { item });
+  send("item/commandExecution/outputDelta", {
+    itemId: item.id,
+    delta: "step 1\n",
+  });
+  send("item/commandExecution/outputDelta", {
+    itemId: item.id,
+    delta: "stale",
+    turnId: "old",
+  });
+  await vi.waitFor(() =>
+    expect(useAgentChatStore.getState().tabs[1].messages[0].text).toBe(
+      "step 1\n",
+    ),
+  );
+  expect(useAgentChatStore.getState().tabs[0].messages).toEqual([]);
+  send("item/completed", {
+    item: { ...item, aggregatedOutput: "step 1\ndone", status: "completed" },
+  });
+  expect(useAgentChatStore.getState().tabs[1].messages).toMatchObject([
+    {
+      id: item.id,
+      text: "step 1\ndone",
+      status: "completed",
+      remoteSource: "Cluster",
+    },
+  ]);
+});

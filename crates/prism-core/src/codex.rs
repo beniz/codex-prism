@@ -723,7 +723,7 @@ pub(crate) async fn codex_thread(
         return Ok(Value::Null);
     }
     let c = connection(&app).await?;
-    let result = match action.as_str() {
+    let mut result = match action.as_str() {
         "read" => {
             c.call(
                 "thread/read",
@@ -738,6 +738,9 @@ pub(crate) async fn codex_thread(
         }
         _ => return Err("Unknown thread action".into()),
     };
+    if action == "read" {
+        crate::remote_trace::restore(&app, &project_id, &thread_id, &mut result);
+    }
     if action == "archive" {
         all.retain(|s| s.id != thread_id);
         save_json(&projects::data_dir(&app)?.join("sessions.json"), &all)?;

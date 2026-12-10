@@ -42,6 +42,7 @@ export interface PromptContextOverride {
   imageDataUrl?: string;
 }
 export interface ChatItem {
+  remoteSource?: string;
   id: string;
   type: string;
   text: string;
@@ -161,7 +162,10 @@ function flushDeltas() {
         else
           messages[index] = {
             ...messages[index],
-            text: messages[index].text + item.text,
+            text:
+              item.remoteSource && item.type === "commandExecution"
+                ? (messages[index].text + item.text).slice(-65536)
+                : messages[index].text + item.text,
           };
       }
       return { ...t, messages };
@@ -1122,8 +1126,10 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
   },
   handleEvent: (e) => {
     // Finish buffered text before lifecycle events replace items or end a turn.
-    if (!e.method.endsWith("/delta")) flushDeltas();
     const p = e.params ?? {};
+    const remoteOutput =
+      p.remoteSource && e.method === "item/commandExecution/outputDelta";
+    if (!e.method.endsWith("/delta") && !remoteOutput) flushDeltas();
     if (e.method === "prism/proposal" && p.projectId === get().projectId) {
       void get().refreshReview();
       return;
@@ -1164,6 +1170,11 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
     }
     const t = get().tabs.find((t) => t.sessionId === p.threadId);
     if (!t) return;
+    if (
+      p.remoteSource &&
+      (p.projectId !== get().projectId || (p.turnId && t.turnId !== p.turnId))
+    )
+      return;
     if (e.id !== undefined) {
       set((s) => ({
         requests: [...s.requests.filter((r) => r.id !== e.id), e],
@@ -1202,7 +1213,7 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
         ),
       }));
     }
-    if (e.method.endsWith("/delta")) {
+    if (e.method.endsWith("/delta") || remoteOutput) {
       const type =
         e.method === "item/plan/delta"
           ? "proposedPlan"
@@ -1213,13 +1224,20 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
               : "agentMessage";
       const key = JSON.stringify([t.id, p.itemId]);
       const buffered = deltas.get(key);
-      if (buffered) buffered.item.text += p.delta ?? "";
-      else
+      if (buffered) {
+        buffered.item.text += p.delta ?? "";
+        if (remoteOutput) buffered.item.text = buffered.item.text.slice(-65536);
+      } else
         deltas.set(key, {
           tabId: t.id,
           sessionId: t.sessionId,
           projectId: get().projectId,
-          item: { id: p.itemId, type, text: p.delta ?? "" },
+          item: {
+            id: p.itemId,
+            type,
+            text: p.delta ?? "",
+            remoteSource: p.remoteSource,
+          },
         });
       deltaTimer ??= setTimeout(flushDeltas, 32);
     }
@@ -1299,6 +1317,7 @@ function toItem(item: any): ChatItem {
     JSON.stringify(item.changes ?? item.summary ?? item, null, 2);
   return {
     id: item.id,
+    ...(item.remoteSource ? { remoteSource: item.remoteSource } : {}),
     type: item.type === "plan" ? "proposedPlan" : item.type,
     status: item.status,
     ...(item.phase != null ? { phase: item.phase } : {}),
