@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Follow remote Codex research in its owning chat. Expand a `remote_research` row to follow messages and commands live or in chat history. Long delegated prompts have their own disclosure.
+
 - Set up a new project with an optional Codex conversation. Review the project location, sources, first writing task, and shared instructions before creating it.
 
 - Data-source settings distinguish field labels from editable values in both light and dark themes.

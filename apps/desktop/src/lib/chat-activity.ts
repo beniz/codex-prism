@@ -1,5 +1,20 @@
 import type { ChatItem } from "@/stores/agent-chat-store";
 
+export function remoteResearchName(item: ChatItem): string | undefined {
+  if (
+    !["mcpToolCall", "dynamicToolCall", "functionCallOutput"].includes(
+      item.type,
+    )
+  )
+    return;
+  const name = String(item.activity?.tool ?? item.activity?.name ?? "")
+    .split(/__|[./:]/)
+    .pop();
+  return name === "remote_research" || name === "remote_search"
+    ? name
+    : undefined;
+}
+
 /** Extract only public HTTP links, including structured and text tool results. */
 function collectUrls(value: unknown, urls = new Set<string>()): Set<string> {
   if (typeof value === "string") {
@@ -13,7 +28,7 @@ function collectUrls(value: unknown, urls = new Set<string>()): Set<string> {
         /* Fall through to text extraction. */
       }
     }
-    for (const match of value.matchAll(/https?:\/\/[^\s<>"'\]\)]+/g)) {
+    for (const match of value.matchAll(/https?:\/\/[^\s<>"'\])]+/g)) {
       const url = match[0].replace(/[.,;]+$/, "");
       try {
         if (["https:", "http:"].includes(new URL(url).protocol)) urls.add(url);
@@ -71,11 +86,18 @@ export function summarizeActivity(item: ChatItem): {
     case "functionCallOutput": {
       const name = data.tool ?? data.name ?? "Tool";
       const args = data.arguments ?? {};
-      const query = args.query ?? args.q ?? args.search_query;
+      const query =
+        (remoteResearchName(item) ? args.prompt : undefined) ??
+        args.query ??
+        args.q ??
+        args.search_query;
       summary = `${name}${query ? `: ${typeof query === "string" ? query : JSON.stringify(query)}` : ""}`;
       urls = [
         ...collectUrls([args, data.result, data.output, data.contentItems]),
       ];
+      if (name === "remote_import" && args.path) {
+        summary = `${name}: ${args.path}${args.destination ? ` → ${args.destination}` : ""}`;
+      }
       if (data.error?.message) summary += `: ${data.error.message}`;
       break;
     }

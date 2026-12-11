@@ -68,17 +68,6 @@ impl Scope {
             })
             .ok_or_else(|| "Remote tool belongs to an inactive proposal turn".into())
     }
-    fn event(&self, method: &str, mut params: Value) {
-        if let Ok(p) = self.current() {
-            params["threadId"] = json!(p.thread_id);
-            params["projectId"] = json!(p.project_id);
-            params["proposalId"] = json!(p.id);
-            params["generation"] = json!(p.generation);
-            let _ = self
-                .app
-                .emit_agent(json!({"method":method,"params":params}));
-        }
-    }
 }
 pub(crate) async fn start(
     app: &Backend,
@@ -528,7 +517,7 @@ async fn tool(scope: &Scope, params: &Value) -> Result<Value, String> {
                 .to_owned();
             let mut cancel = scope.cancel.clone();
             let result = tokio::select! {
-                r = tokio::time::timeout(Duration::from_secs(900), research_events(scope, &mut remote, &thread, &turn, &source.name)) => r.map_err(|_| "Remote research timed out after 15 minutes".to_owned()).and_then(|r|r),
+                r = tokio::time::timeout(Duration::from_secs(900), research_events(scope, &mut remote, &thread, &turn, &source.name, args)) => r.map_err(|_| "Remote research timed out after 15 minutes".to_owned()).and_then(|r|r),
                 _ = cancelled(&mut cancel) => Err("Remote research cancelled".into()),
             };
             if result.is_err() {
@@ -635,14 +624,18 @@ async fn research_events(
     thread: &str,
     turn: &str,
     label: &str,
+    arguments: &Value,
 ) -> Result<String, String> {
-    let item = format!("remote-{}", uuid::Uuid::new_v4());
+    let mut trace = crate::remote_trace::Trace::new(&scope.app, scope.current()?, label, arguments);
     let mut summary = String::new();
-    scope.event("item/started", json!({"item":{"id":item,"type":"agentMessage","text":format!("Researching remote source: {label}…")}}));
     loop {
         let v = remote.event().await?;
-        if v["params"]["threadId"] != thread {
+        if *scope.cancel.borrow() { return Err("Remote research cancelled".into()); }
+        if v["params"]["threadId"] != thread || v["params"]["turnId"].as_str().is_some_and(|id| id != turn) {
             continue;
+        }
+        if v.get("id").is_none() {
+            trace.forward(v["method"].as_str().unwrap_or(""), &v["params"]);
         }
         if let Some(id) = v.get("id") {
             let method = v["method"].as_str().unwrap_or("");
@@ -702,7 +695,6 @@ async fn research_events(
                     v["params"]["turn"]["error"]
                 ));
             }
-            scope.event("item/completed", json!({"item":{"id":item,"type":"agentMessage","text":format!("Remote research completed: {label}")}}));
             return Ok(summary);
         }
     }
@@ -995,6 +987,127 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn remote_trace_streams_before_completion_and_restores_with_the_owning_call() {
+        use crate::{BackendConfig, BackendEvent, RecordingEventSink};
+        use futures_util::SinkExt;
+        use tokio_tungstenite::tungstenite::Message;
+        let temp = tempfile::tempdir().unwrap();
+        let events = Arc::new(RecordingEventSink::default());
+        let app = Backend::new(
+            BackendConfig {
+                data_dir: temp.path().join("data"),
+                home_dir: temp.path().join("home"),
+                temp_dir: temp.path().join("tmp"),
+            },
+            events.clone(),
+        )
+        .unwrap();
+        let root = temp.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let project = app.project_register(root.to_string_lossy().into()).unwrap();
+        let mut proposal =
+            crate::proposals::begin_for_chat(&app, &project.id, None, None, None).unwrap();
+        crate::proposals::bind(&app, &mut proposal, "local".into()).unwrap();
+        crate::proposals::set_turn(&app, &proposal.id, "local-turn").unwrap();
+        let (_cancel, receiver) = watch::channel(false);
+        let scope = Scope {
+            app: app.clone(),
+            workspace: root,
+            proposal,
+            settings: Default::default(),
+            cancel: receiver,
+            responses: Default::default(),
+            scratch_connections: Default::default(),
+        };
+        let (mut remote, mut peer) = Remote::fixture().await;
+        let args = json!({"sourceId":"cluster","prompt":"Train model"});
+        let request = args.clone();
+        let worker = tokio::spawn(async move {
+            research_events(&scope, &mut remote, "owned", "job", "Cluster", &request).await
+        });
+        let command =
+            json!({"id":"1","type":"commandExecution","command":"train","status":"inProgress"});
+        let event = |method: &str, turn: &str, mut params: Value| {
+            params["threadId"] = json!("owned");
+            params["turnId"] = json!(turn);
+            Message::Text(json!({"method":method,"params":params}).to_string().into())
+        };
+        peer.send(event(
+            "item/started",
+            "different",
+            json!({"item":{"id":"foreign","type":"agentMessage","text":"wrong turn"}}),
+        ))
+        .await
+        .unwrap();
+        peer.send(event("item/started", "job", json!({"item":command})))
+            .await
+            .unwrap();
+        peer.send(event(
+            "item/commandExecution/outputDelta",
+            "job",
+            json!({"itemId":"1","delta":"epoch 5"}),
+        ))
+        .await
+        .unwrap();
+        let delta = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                for entry in events.take() {
+                    if let BackendEvent::Agent(v) = entry {
+                        assert_ne!(v["params"]["item"]["text"], "wrong turn");
+                        if v["method"] == "item/commandExecution/outputDelta" {
+                            return v;
+                        }
+                    }
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(delta["params"]["threadId"], "local");
+        assert_eq!(delta["params"]["turnId"], "local-turn");
+        assert_eq!(delta["params"]["delta"], "epoch 5");
+        assert_ne!(delta["params"]["itemId"], "1");
+        let mut finished = command;
+        finished["status"] = json!("completed");
+        finished["exitCode"] = json!(0);
+        peer.send(event("item/completed", "job", json!({"item":finished})))
+            .await
+            .unwrap();
+        peer.send(event(
+            "item/completed",
+            "job",
+            json!({"item":{"id":"2","type":"agentMessage","text":"Training complete"}}),
+        ))
+        .await
+        .unwrap();
+        peer.send(event(
+            "turn/completed",
+            "job",
+            json!({"turn":{"id":"job","status":"completed"}}),
+        ))
+        .await
+        .unwrap();
+        assert_eq!(worker.await.unwrap().unwrap(), "Training complete\n");
+        let history = json!({"thread":{"turns":[{"id":"local-turn","items":[{"id":"tool-call","type":"mcpToolCall","tool":"remote_research","arguments":args},{"type":"agentMessage","text":"Local answer"}]}]}});
+        let mut wrong = history.clone();
+        crate::remote_trace::restore(&app, &project.id, "other", &mut wrong);
+        assert_eq!(wrong["thread"]["turns"][0]["items"].as_array().unwrap().len(), 2);
+        let mut restored = history;
+        crate::remote_trace::restore(&app, &project.id, "local", &mut restored);
+        let items = restored["thread"]["turns"][0]["items"].as_array().unwrap();
+        assert_eq!(items.len(), 4);
+        assert_eq!(items[1]["remoteParentId"], "tool-call");
+        assert_eq!(items[1]["researchKey"], items[0]["researchKey"]);
+        assert!(items[1]["remoteRunId"].is_string());
+        assert_eq!(items[1]["id"], delta["params"]["itemId"]);
+        assert_eq!(items[1]["aggregatedOutput"], "epoch 5");
+        assert_eq!(items[1]["exitCode"], 0);
+        assert_eq!(items[2]["remoteSource"], "Cluster");
+        assert_eq!(items[3]["text"], "Local answer");
+    }
+
+    #[tokio::test]
     async fn remote_approval_is_owned_and_cancellation_clears_it() {
         use futures_util::SinkExt;
         use tokio_tungstenite::tungstenite::Message;
@@ -1025,6 +1138,7 @@ mod tests {
                 "owned-remote-thread",
                 "owned-turn",
                 "Fixture",
+                &json!({"sourceId":"fixture","prompt":"Compute"}),
             )
             .await
         });

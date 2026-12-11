@@ -9,6 +9,7 @@ mod url_document;
 mod url_sources;
 mod source_completion;
 mod remote_sources;
+mod remote_trace;
 pub mod source_mcp;
 pub mod discovery;
 mod events;
