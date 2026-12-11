@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { getTemplateById } from "@/lib/template-registry";
+import { ProjectSetup } from "@/components/project-setup";
 import { useProjectCreation } from "@/hooks/use-project-creation";
 import { TemplateGallery } from "@/components/template-gallery";
 
@@ -60,9 +61,24 @@ export function ProjectWizard({ mode, onBack }: ProjectWizardProps) {
 
 function ScratchForm({ onBack }: { onBack: () => void }) {
   const template = { ...getTemplateById("blank")!, source: "builtin" as const };
-  const { purpose, setPurpose, attachments, setAttachments, sourceSettings, setSourceSettings,
-    projectFolder, projectName, setProjectName, projectNameError, setProjectNameError,
-    isCreating, isDragOver, handleChooseFolder, handleCreate } = useProjectCreation(template);
+  const creation = useProjectCreation(template);
+  const {
+    purpose,
+    setPurpose,
+    attachments,
+    setAttachments,
+    sourceSettings,
+    setSourceSettings,
+    projectFolder,
+    projectName,
+    setProjectName,
+    projectNameError,
+    setProjectNameError,
+    isCreating,
+    isDragOver,
+    handleChooseFolder,
+    handleCreate,
+  } = creation;
   const [locationOpen, setLocationOpen] = useState(true);
   const projectNameRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -72,9 +88,7 @@ function ScratchForm({ onBack }: { onBack: () => void }) {
     return () => clearTimeout(timer);
   }, []);
 
-  const canCreate = Boolean(
-    template && !getProjectNameError(projectName),
-  );
+  const canCreate = Boolean(template && !getProjectNameError(projectName));
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -123,16 +137,15 @@ function ScratchForm({ onBack }: { onBack: () => void }) {
           {/* Purpose */}
           <div className="space-y-2.5">
             <div>
-              <span className="font-semibold text-sm">
-                What are you writing?
-              </span>
+              <span className="font-semibold text-sm">First task</span>
               <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">
-                Describe your document and Codex will generate tailored
-                content.
+                Codex starts this task after creation. Leave blank to open the
+                project without starting a chat.
               </p>
             </div>
             <Textarea
               ref={textareaRef}
+              aria-label="First task"
               placeholder="e.g., A research paper on transformer architectures for protein structure prediction, targeting NeurIPS 2025..."
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
@@ -141,12 +154,22 @@ function ScratchForm({ onBack }: { onBack: () => void }) {
             />
           </div>
 
+          <ProjectSetup creation={creation} />
+
           {/* Collapsible sections */}
           <div className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/60 bg-card/30">
             <section className="space-y-2 p-4" aria-label="Data sources">
               <h3 className="source-field-label text-sm">Data sources</h3>
-              <DataSourceEditor settings={sourceSettings} setSettings={setSourceSettings} files={attachments} setFiles={setAttachments} disabled={isCreating} />
-              {isDragOver && <p className="text-xs">Drop files to add data sources</p>}
+              <DataSourceEditor
+                settings={sourceSettings}
+                setSettings={setSourceSettings}
+                files={attachments}
+                setFiles={setAttachments}
+                disabled={isCreating}
+              />
+              {isDragOver && (
+                <p className="text-xs">Drop files to add data sources</p>
+              )}
             </section>
 
             {/* Project location */}
@@ -171,6 +194,14 @@ function ScratchForm({ onBack }: { onBack: () => void }) {
                   className={`size-4 text-muted-foreground/60 transition-transform duration-200 ${locationOpen ? "rotate-180" : ""}`}
                 />
               </button>
+              {creation.folderError && (
+                <p
+                  role="alert"
+                  className="break-all px-4 text-destructive text-xs"
+                >
+                  {projectFolder} · {creation.folderError}
+                </p>
+              )}
               {locationOpen && (
                 <div className="space-y-2.5 px-4 pb-4">
                   <div className="flex items-center gap-2">
@@ -199,7 +230,7 @@ function ScratchForm({ onBack }: { onBack: () => void }) {
             <Button
               className="w-full gap-2 rounded-xl font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.99]"
               size="lg"
-              disabled={!canCreate || isCreating}
+              disabled={!canCreate || isCreating || creation.settingUp}
               onClick={handleCreate}
             >
               {isCreating ? (

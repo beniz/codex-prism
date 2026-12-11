@@ -93,3 +93,25 @@ pub async fn project_rename(
         .await
         .map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+pub async fn project_validate_parent(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        prism_core::project_setup::validate_parent(std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn project_setup_turn(
+    backend: tauri::State<'_, prism_core::Backend>,
+    request: prism_core::project_setup::SetupRequest,
+) -> Result<prism_core::project_setup::SetupReply, String> {
+    backend.project_setup_turn(request).await
+}
+
+#[tauri::command]
+pub fn close_project_setup(backend: tauri::State<'_, prism_core::Backend>, session_id: String) {
+    backend.close_project_setup(&session_id);
+}

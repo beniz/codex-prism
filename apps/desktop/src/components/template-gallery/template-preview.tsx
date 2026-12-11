@@ -1,3 +1,4 @@
+import { ProjectSetup } from "@/components/project-setup";
 import { useProjectCreation } from "@/hooks/use-project-creation";
 import { DataSourceEditor } from "@/components/data-source-editor";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -63,9 +64,25 @@ export function TemplatePreview() {
   const loadGenRef = useRef(0);
 
   // ── Creation form state ──
-  const { purpose, setPurpose, attachments, setAttachments, sourceSettings, setSourceSettings,
-    projectFolder, projectName, setProjectName, projectNameError, setProjectNameError,
-    isCreating, isDragOver, handleChooseFolder, handleCreate, resetCreation } = useProjectCreation(template, modalStep === "details");
+  const creation = useProjectCreation(template, modalStep === "details");
+  const {
+    purpose,
+    setPurpose,
+    attachments,
+    setAttachments,
+    sourceSettings,
+    setSourceSettings,
+    projectFolder,
+    projectName,
+    setProjectName,
+    projectNameError,
+    setProjectNameError,
+    isCreating,
+    isDragOver,
+    handleChooseFolder,
+    handleCreate,
+    resetCreation,
+  } = creation;
   const [locationOpen, setLocationOpen] = useState(true);
   const projectNameRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -132,19 +149,30 @@ export function TemplatePreview() {
         }
 
         if (abort.signal.aborted) return;
-        const docId = await client.openDocument(buffer, undefined, { priority: "foreground", ownerId: `template:${template.id}` });
+        const docId = await client.openDocument(buffer, undefined, {
+          priority: "foreground",
+          ownerId: `template:${template.id}`,
+        });
         if (gen !== loadGenRef.current) {
           client.closeDocument(docId).catch(() => {});
           return;
         }
         docIdRef.current = docId;
 
-        const count = await client.countPages(docId, { signal: abort.signal, priority: "foreground", ownerId: `template:${template.id}` });
+        const count = await client.countPages(docId, {
+          signal: abort.signal,
+          priority: "foreground",
+          ownerId: `template:${template.id}`,
+        });
         if (gen !== loadGenRef.current) return;
 
         const sizes: PageSize[] = [];
         for (let i = 0; i < count; i++) {
-          const size = await client.getPageSize(docId, i, { signal: abort.signal, priority: "foreground", ownerId: `template:${template.id}` });
+          const size = await client.getPageSize(docId, i, {
+            signal: abort.signal,
+            priority: "foreground",
+            ownerId: `template:${template.id}`,
+          });
           if (gen !== loadGenRef.current) return;
           sizes.push(size);
         }
@@ -211,21 +239,30 @@ export function TemplatePreview() {
       const displayW = size.width * scale;
       const displayH = size.height * scale;
       const dpi = scale * 72 * (window.devicePixelRatio || 1);
-      void client.drawPage(docId, pageIndex, dpi, { signal: request.signal, priority: "foreground", ownerId: `template:${template?.id}` }).then((imageData) => {
-        if (cancelled || current !== revision || gen !== loadGenRef.current) return;
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        canvas.width = imageData.width;
-        canvas.height = imageData.height;
-        canvas.style.width = `${displayW}px`;
-        canvas.style.height = `${displayH}px`;
-        canvas.getContext("2d")!.putImageData(imageData, 0, 0);
-      }).catch((err) => {
-        if (cancelled || current !== revision || gen !== loadGenRef.current) return;
-        log.warn("render error", { error: String(err) });
-        setPreviewError(String(err));
-        setError(true);
-      });
+      void client
+        .drawPage(docId, pageIndex, dpi, {
+          signal: request.signal,
+          priority: "foreground",
+          ownerId: `template:${template?.id}`,
+        })
+        .then((imageData) => {
+          if (cancelled || current !== revision || gen !== loadGenRef.current)
+            return;
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          canvas.width = imageData.width;
+          canvas.height = imageData.height;
+          canvas.style.width = `${displayW}px`;
+          canvas.style.height = `${displayH}px`;
+          canvas.getContext("2d")!.putImageData(imageData, 0, 0);
+        })
+        .catch((err) => {
+          if (cancelled || current !== revision || gen !== loadGenRef.current)
+            return;
+          log.warn("render error", { error: String(err) });
+          setPreviewError(String(err));
+          setError(true);
+        });
     };
     const schedule = () => {
       request?.abort();
@@ -270,9 +307,7 @@ export function TemplatePreview() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [previewTemplateId, modalStep, goToPrevPage, goToNextPage]);
 
-  const canCreate = Boolean(
-    template && !getProjectNameError(projectName),
-  );
+  const canCreate = Boolean(template && !getProjectNameError(projectName));
 
   if (!template) return null;
 
@@ -447,16 +482,15 @@ export function TemplatePreview() {
                 {/* Purpose — hero element */}
                 <div className="space-y-2">
                   <div>
-                    <span className="font-semibold text-sm">
-                      What are you writing?
-                    </span>
+                    <span className="font-semibold text-sm">First task</span>
                     <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">
-                      Describe your document and Codex will generate tailored
-                      content.
+                      Codex starts this task after creation. Leave blank to open
+                      the project without starting a chat.
                     </p>
                   </div>
                   <Textarea
                     ref={textareaRef}
+                    aria-label="First task"
                     placeholder="e.g., A research paper on transformer architectures for protein structure prediction, targeting NeurIPS 2025..."
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
@@ -465,15 +499,25 @@ export function TemplatePreview() {
                   />
                 </div>
 
+                <ProjectSetup creation={creation} />
+
                 {/* Collapsible sections */}
                 <div className="divide-y divide-border/40 overflow-hidden rounded-xl border border-border/60 bg-card/30">
-            <section className="space-y-2 p-4" aria-label="Data sources">
-              <h3 className="source-field-label text-sm">Data sources</h3>
-              <DataSourceEditor settings={sourceSettings} setSettings={setSourceSettings} files={attachments} setFiles={setAttachments} disabled={isCreating} />
-              {isDragOver && <p className="text-xs">Drop files to add data sources</p>}
-            </section>
+                  <section className="space-y-2 p-4" aria-label="Data sources">
+                    <h3 className="source-field-label text-sm">Data sources</h3>
+                    <DataSourceEditor
+                      settings={sourceSettings}
+                      setSettings={setSourceSettings}
+                      files={attachments}
+                      setFiles={setAttachments}
+                      disabled={isCreating}
+                    />
+                    {isDragOver && (
+                      <p className="text-xs">Drop files to add data sources</p>
+                    )}
+                  </section>
 
-            {/* Project location */}
+                  {/* Project location */}
                   <div>
                     <button
                       onClick={() => setLocationOpen(!locationOpen)}
@@ -497,6 +541,14 @@ export function TemplatePreview() {
                         className={`size-4 text-muted-foreground/60 transition-transform duration-200 ${locationOpen ? "rotate-180" : ""}`}
                       />
                     </button>
+                    {creation.folderError && (
+                      <p
+                        role="alert"
+                        className="break-all px-4 text-destructive text-xs"
+                      >
+                        {projectFolder} · {creation.folderError}
+                      </p>
+                    )}
                     {locationOpen && (
                       <div className="space-y-2 px-4 pb-3">
                         <div className="flex items-center gap-2">
@@ -527,8 +579,10 @@ export function TemplatePreview() {
               <Button
                 className="w-full gap-2 rounded-xl font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.99]"
                 size="lg"
-                disabled={!canCreate || isCreating}
-                onClick={async () => { if (await handleCreate()) closePreview(); }}
+                disabled={!canCreate || isCreating || creation.settingUp}
+                onClick={async () => {
+                  if (await handleCreate()) closePreview();
+                }}
               >
                 {isCreating ? (
                   <>

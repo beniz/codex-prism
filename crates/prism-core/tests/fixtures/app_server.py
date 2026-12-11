@@ -72,6 +72,29 @@ for line in sys.stdin:
         result = {"turn":{"id":"turn-1"}}
     elif method == "thread/read":
         result = {"thread":{"id":"thread-1","turns":[]}}
+    if method == "turn/start" and "outputSchema" in args:
+        assert args["threadId"] in threads
+        assert list(root.iterdir()) == []
+        context = json.loads(mode.split("\n", 1)[-1])
+        message = context["message"]
+        if message == "hang":
+            send({"id":request["id"],"result":result})
+            (base / "setup-running").touch()
+            continue
+        location = {"kind": "directory", "path": "/data", "name": "Data", "host": None, "replacesId": None}
+        reply = {"reply": "Which parent folder?", "projectName": None, "parentDirectory": None,
+                 "firstTask": None, "instructions": None, "addSources": [], "removeSourceIds": [], "removeFiles": []}
+        if message.startswith("Use /data"):
+            reply.update(reply="Updated the form", projectName="WP2", firstTask="Draft slides",
+                         instructions="British English", addSources=[location, location])
+        answer = "malformed" if message == "malformed" else json.dumps(reply)
+        def item(turn, text):
+            event("item/completed", {"threadId": thread_id, "turnId": turn, "item": {"type": "agentMessage", "text": text}})
+        item("turn-1", answer)
+        send({"id":request["id"],"result":result})
+        item("stale-turn", "stale")
+        event("turn/completed", {"threadId":thread_id,"turn":{"id":"turn-1","status":"completed"}})
+        continue
     send({"id":request["id"],"result":result})
     if method == "turn/start":
         event("turn/started", {"threadId":thread_id,"turn":{"id":"turn-1"}})

@@ -372,3 +372,140 @@ async fn two_chats_run_independently_with_steering_and_cancellation() {
         assert_ne!(start["params"]["cwd"], json!(p.root));
     }
 }
+
+#[tokio::test]
+async fn setup_threads_are_private_cancellable_and_independent_of_document_turns() {
+    use prism_core::project_setup::SetupRequest;
+    let (dir, backend, project, events) = setup().await;
+    let request = |turn: &str, first, message: &str| SetupRequest {
+        session_id: "wizard".into(),
+        turn_id: turn.into(),
+        first,
+        model: "fixture-model".into(),
+        effort: "high".into(),
+        template: json!({"source":"private"}),
+        draft: json!({}),
+        message: message.into(),
+    };
+    let reply = backend
+        .project_setup_turn(request("one", true, "Set it up"))
+        .await
+        .unwrap();
+    assert!(reply.reply.ends_with('?'));
+    let reply = backend
+        .project_setup_turn(request("two", false, "Use /data and British English"))
+        .await
+        .unwrap();
+    assert_eq!(reply.add_sources.len(), 2);
+    assert_eq!(reply.project_name.as_deref(), Some("WP2"));
+    assert!(backend
+        .project_setup_turn(request("three", false, "malformed"))
+        .await
+        .is_err());
+    assert!(events.take().is_empty());
+    assert_eq!(
+        backend.codex_sessions(project.id.clone()).await.unwrap(),
+        json!([])
+    );
+    let worker = backend.clone();
+    let pending = tokio::spawn(async move {
+        worker
+            .project_setup_turn(request("four", true, "hang"))
+            .await
+    });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !dir.path().join("setup-running").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    backend.close_project_setup("wizard");
+    assert!(pending.await.unwrap().is_err());
+    assert!(backend
+        .project_setup_turn(request("stale", false, "continue"))
+        .await
+        .is_err());
+    let log = fs::read_to_string(dir.path().join("requests.jsonl")).unwrap();
+    let calls = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    let starts = calls
+        .iter()
+        .filter(|v| v["method"] == "thread/start")
+        .collect::<Vec<_>>();
+    assert_eq!(starts.len(), 2);
+    for start in starts {
+        let params = &start["params"];
+        assert_eq!(params["ephemeral"], true);
+        assert_eq!(params["sandbox"], "read-only");
+        assert_eq!(params["approvalPolicy"], "never");
+        assert!(params["developerInstructions"]
+            .as_str()
+            .unwrap()
+            .contains("name: project-setup"));
+        assert!(!std::path::Path::new(params["cwd"].as_str().unwrap()).exists());
+    }
+    let inputs = calls
+        .iter()
+        .filter(|v| v["method"] == "turn/start")
+        .map(|v| v["params"]["input"][0]["text"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert!(inputs[0].starts_with("Use $project-setup."));
+    assert!(!inputs[1].contains("$project-setup"));
+    // The creation form saves reviewed settings before handing off its first task.
+    let source = dir.path().join("WP2 data");
+    fs::create_dir(&source).unwrap();
+    let mut settings = backend
+        .project_service(project.id.clone(), "settings_get".into(), json!({}))
+        .await
+        .unwrap();
+    settings["instructions"] = json!(reply.instructions);
+    settings["sources"] = json!([{"id": uuid::Uuid::new_v4().to_string(), "name":"WP2 data", "kind":"directory", "path":source}]);
+    backend
+        .project_service(project.id.clone(), "settings_set".into(), settings)
+        .await
+        .unwrap();
+    for (chat, prompt) in [
+        ("first", reply.first_task.as_deref().unwrap()),
+        ("second", "Review the draft"),
+    ] {
+        backend
+            .codex_send_for_chat(
+                project.id.clone(),
+                None,
+                prompt.into(),
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(chat.into()),
+            )
+            .await
+            .unwrap();
+    }
+    let log = fs::read_to_string(dir.path().join("requests.jsonl")).unwrap();
+    let normal = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|v| v["method"] == "thread/start" && v["params"]["ephemeral"] != true)
+        .collect::<Vec<_>>();
+    assert_eq!(normal.len(), 2);
+    for start in normal {
+        let instructions = start["params"]["developerInstructions"].as_str().unwrap();
+        assert!(instructions.contains("British English") && instructions.contains("WP2 data"));
+        assert!(!instructions.contains("Which parent folder?"));
+    }
+    fs::remove_file(dir.path().join("fake-codex")).unwrap();
+    assert!(backend
+        .project_setup_turn(request("five", true, "retry"))
+        .await
+        .is_err());
+    assert_eq!(
+        fs::read(project.root.join("main.tex")).unwrap(),
+        b"original"
+    );
+    backend.shutdown().await;
+}

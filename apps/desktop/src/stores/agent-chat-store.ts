@@ -84,6 +84,7 @@ interface ChatState {
   requests: AgentEvent[];
   selectedModel: string;
   effortLevel: string;
+  pendingInitialProject: string | null;
   pendingInitialPrompt: string | null;
   pendingAttachments: PromptContextOverride[];
   setPendingInitialPrompt(p: string): void;
@@ -338,13 +339,17 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
   requests: [],
   selectedModel: DEFAULT_MODEL,
   effortLevel: DEFAULT_EFFORT,
+  pendingInitialProject: null,
   pendingInitialPrompt: null,
   pendingAttachments: [],
   setPendingInitialPrompt: (pendingInitialPrompt) =>
-    set({ pendingInitialPrompt }),
+    set({
+      pendingInitialPrompt,
+      pendingInitialProject: useDocumentStore.getState().projectRoot,
+    }),
   consumePendingInitialPrompt: () => {
     const p = get().pendingInitialPrompt;
-    set({ pendingInitialPrompt: null });
+    set({ pendingInitialPrompt: null, pendingInitialProject: null });
     return p;
   },
   addPendingAttachment: (p) =>
@@ -356,6 +361,9 @@ export const useAgentChatStore = create<ChatState>((set, get) => ({
       ),
     })),
   resetForProject: (root) => {
+    if (get().pendingInitialProject && get().pendingInitialProject !== root) {
+      set({ pendingInitialPrompt: null, pendingInitialProject: null });
+    }
     if (get().activeProjectPath === root) return;
     const generation = ++projectGeneration;
     acceptanceCompiles.clear();

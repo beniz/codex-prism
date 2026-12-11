@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Set up a new project with an optional Codex conversation. Review the project location, sources, first writing task, and shared instructions before creating it.
+
 - Data-source settings distinguish field labels from editable values in both light and dark themes.
 
 - In Files, a blue dot marks unsaved edits and an amber dot marks saved LaTeX source changes awaiting a Git commit.
