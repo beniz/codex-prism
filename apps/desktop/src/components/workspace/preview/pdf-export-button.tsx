@@ -14,6 +14,27 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
+function exportPathStem(
+  projectRoot: string | null,
+  documentPath?: string | null,
+) {
+  const root = projectRoot?.replace(/[\\/]+$/, "") ?? "";
+  const source = documentPath || "";
+  const absolute = /^(?:[a-z]:)?[\\/]/i.test(source);
+  const base = absolute ? source : projectRoot;
+  const separator = base?.includes("\\") ? "\\" : "/";
+  const directory = source.slice(
+    0,
+    Math.max(source.lastIndexOf("/"), source.lastIndexOf("\\")) + 1,
+  );
+  const name =
+    source.slice(directory.length).replace(/\.(tex|pdf)$/i, "") ||
+    root.split(/[\\/]/).pop() ||
+    "document";
+  const prefix = absolute || !projectRoot ? "" : root + separator;
+  return prefix + directory.replace(/[\\/]/g, separator) + name;
+}
+
 export function PdfExportButton({
   projectRoot,
   documentPath,
@@ -24,11 +45,13 @@ export function PdfExportButton({
   getPdf: () => ArrayBuffer | null;
 }) {
   const [open, setOpen] = useState(false);
-  const [profile, setProfile] = useState<PdfExportProfile | "original">("high-quality");
+  const [profile, setProfile] = useState<PdfExportProfile | "original">(
+    "high-quality",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState(0);
-  const input = useRef<{ data: ArrayBuffer; name: string } | null>(null);
+  const input = useRef<{ data: ArrayBuffer; stem: string } | null>(null);
   const generation = useRef(0);
   useEffect(() => {
     generation.current++;
@@ -48,7 +71,7 @@ export function PdfExportButton({
   };
   async function exportPdf() {
     if (!input.current || busy) return;
-    const { data, name } = input.current;
+    const { data, stem } = input.current;
     const job = ++generation.current;
     setBusy(true);
     setError(null);
@@ -75,7 +98,7 @@ export function PdfExportButton({
         .join("-");
       const path = await save({
         title: "Export PDF",
-        defaultPath: `${name}-${timestamp}${profile !== "original" ? `-${profile}` : ""}.pdf`,
+        defaultPath: `${stem}-${timestamp}${profile !== "original" ? `-${profile}` : ""}.pdf`,
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });
       if (!path || job !== generation.current) return;
@@ -107,10 +130,10 @@ export function PdfExportButton({
         onClick={() => {
           const data = getPdf();
           if (!data) return;
-          const name = documentPath?.split(/[\\/]/).pop()?.replace(/\.(tex|pdf)$/i, "")
-            || projectRoot?.replace(/[\\/]+$/, "").split(/[\\/]/).pop()
-            || "document";
-          input.current = { data, name };
+          input.current = {
+            data,
+            stem: exportPathStem(projectRoot, documentPath),
+          };
           setSize(data.byteLength);
           setError(null);
           setOpen(true);
@@ -133,11 +156,24 @@ export function PdfExportButton({
             </DialogDescription>
           </DialogHeader>
           <fieldset disabled={busy} className="space-y-3">
-            {([
-              ["high-quality", "High quality (300 dpi)", "Preserves more image detail for figures and slides. Requires Ghostscript."],
-              ["compact", "Compact (150 dpi)", "Smaller file for screen reading. Images may lose detail. Requires Ghostscript."],
-            ] as const).map(([value, title, description]) => (
-              <label key={value} className="flex cursor-pointer items-start gap-3 rounded-md border p-3">
+            {(
+              [
+                [
+                  "high-quality",
+                  "High quality (300 dpi)",
+                  "Preserves more image detail for figures and slides. Requires Ghostscript.",
+                ],
+                [
+                  "compact",
+                  "Compact (150 dpi)",
+                  "Smaller file for screen reading. Images may lose detail. Requires Ghostscript.",
+                ],
+              ] as const
+            ).map(([value, title, description]) => (
+              <label
+                key={value}
+                className="flex cursor-pointer items-start gap-3 rounded-md border p-3"
+              >
                 <input
                   type="radio"
                   name="pdf-export-profile"
@@ -151,7 +187,9 @@ export function PdfExportButton({
                 />
                 <span>
                   <span className="block font-medium">{title}</span>
-                  <span className="text-muted-foreground text-sm">{description}</span>
+                  <span className="text-muted-foreground text-sm">
+                    {description}
+                  </span>
                 </span>
               </label>
             ))}
