@@ -132,6 +132,21 @@ export function AgentChatDrawer({
   const awaitingAnswer = questionRequests.some(
     r => r.params.threadId === t.sessionId,
   );
+  const latestPlanOrPrompt =
+    t.mode === "plan" && !t.isStreaming && !t.error && !awaitingAnswer
+      ? [...t.messages].reverse().find(
+          (m) => m.type === "userMessage" || m.type === "proposedPlan",
+        )
+      : undefined;
+  const plan =
+    latestPlanOrPrompt?.type === "proposedPlan" && latestPlanOrPrompt.status === "completed"
+      ? latestPlanOrPrompt
+      : undefined;
+  const [refinement, setRefinement] = useState<typeof plan>();
+  const refining = !!plan && refinement === plan;
+  const sendLabel = t.isStreaming
+    ? "Guide current turn"
+    : refining ? "Send plan feedback" : "Send message";
   const reportError = (e: unknown) =>
     useAgentChatStore.setState({ error: String(e) });
   useEffect(() => {
@@ -473,13 +488,21 @@ export function AgentChatDrawer({
               </p>
             )}
             <ChatPanes key={s.projectId ?? ""} tabs={s.tabs} activeId={t.id} />
-            {!t.isStreaming && !t.error && t.mode === "plan" && t.messages.some((m) => m.type === "proposedPlan" && m.status === "completed") && [...t.messages].reverse().find((m) => m.type === "userMessage" || m.type === "proposedPlan")?.status === "completed" && (
+            {plan && !refining && (
               <div className="flex gap-2" role="group" aria-label="Plan actions">
                 <Button onClick={() => {
                   useAgentChatStore.setState((state) => ({ tabs: state.tabs.map((tab) => tab.id === t.id ? { ...tab, mode: "default" } : tab) }));
                   void s.sendPrompt("Implement the plan.");
                 }}>Implement plan</Button>
-                <Button variant="outline" onClick={() => input.current?.focus()}>Refine plan</Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setRefinement(plan);
+                    input.current?.focus();
+                  }}
+                >
+                  Refine plan
+                </Button>
               </div>
             )}
             {s.requests
@@ -593,18 +616,28 @@ export function AgentChatDrawer({
                     ))}
                   </div>
                 )}
+                {refining && (
+                  <div className="flex items-center justify-between gap-2 px-2 text-xs">
+                    <span role="status">What should Codex change in the plan?</span>
+                    <Button variant="ghost" size="sm" onClick={() => setRefinement(undefined)}>
+                      Back
+                    </Button>
+                  </div>
+                )}
                 {!awaitingAnswer && <SourceCompletion projectId={s.projectId} chatId={t.id} draft={t.draft} input={input} change={setDraft} />}
                 <textarea
                   ref={input}
                   rows={2}
-                  aria-label="Message Codex"
+                  aria-label={refining ? "Plan feedback" : "Message Codex"}
                   className="block min-h-14 w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground/70"
                   placeholder={
                     t.isStreaming
                       ? "Guide the current turn…"
                       : s.pendingReview
                         ? "Resolve the legacy review…"
-                        : "Ask Codex anything about your project…"
+                        : refining
+                          ? "Describe your changes…"
+                          : "Ask Codex anything about your project…"
                   }
                   value={t.draft}
                   onChange={(e) => { promptHistory.current = null; setDraft(e.target.value); }}
@@ -632,6 +665,7 @@ export function AgentChatDrawer({
 
                     if (e.key === "Tab" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !t.isStreaming && !s.restoringChats) {
                       e.preventDefault();
+                      setRefinement(undefined);
                       useAgentChatStore.setState((state) => ({ tabs: state.tabs.map((tab) => tab.id === t.id ? { ...tab, mode: tab.mode === "plan" ? "default" : "plan" } : tab) }));
                       return;
                     }
@@ -801,12 +835,8 @@ export function AgentChatDrawer({
                       size="icon-sm"
                       className="rounded-full"
                       disabled={!canSend}
-                      title={
-                        t.isStreaming ? "Guide current turn" : "Send message"
-                      }
-                      aria-label={
-                        t.isStreaming ? "Guide current turn" : "Send message"
-                      }
+                      title={sendLabel}
+                      aria-label={sendLabel}
                       onClick={send}
                     >
                       <ArrowUpIcon />

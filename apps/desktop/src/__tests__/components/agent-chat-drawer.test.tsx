@@ -99,6 +99,58 @@ it("toggles Plan with Shift+Tab only when idle and implements in the same chat",
   }
 });
 
+it("asks for plan feedback without implementing or discarding the draft", async () => {
+  const original = useAgentChatStore.getState();
+  const setup = useAgentSetupStore.getState();
+  const sendPrompt = vi.fn(async () => {});
+  const draft = "Add a validation step";
+  const plan = { id: "p1", type: "proposedPlan", status: "completed", text: "First plan" };
+  useAgentSetupStore.setState({ status: "ready", checkStatus: vi.fn(async () => {}) });
+  useAgentChatStore.setState({
+    locked: false,
+    sendPrompt,
+    tabs: original.tabs.map((t) => ({
+      ...t, mode: "plan", draft, isStreaming: false, error: null, messages: [plan],
+    })),
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (text: string) =>
+    Array.from(host.querySelectorAll("button")).find((b) => b.textContent === text);
+  try {
+    await act(async () => root.render(<AgentChatDrawer />));
+    await act(async () => button("Refine plan")!.click());
+    const field = host.querySelector("textarea")!;
+    expect(document.activeElement).toBe(field);
+    expect(host.textContent).toContain("What should Codex change in the plan?");
+    expect(button("Implement plan")).toBeUndefined();
+    expect(field.value).toBe(draft);
+    await act(async () => button("Back")!.click());
+    expect(button("Implement plan")).toBeDefined();
+    expect(field.value).toBe(draft);
+    expect(sendPrompt).not.toHaveBeenCalled();
+    await act(async () => button("Refine plan")!.click());
+    await act(async () => {
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(sendPrompt).toHaveBeenCalledExactlyOnceWith(draft);
+    expect(useAgentChatStore.getState().tabs[0].mode).toBe("plan");
+    await act(async () => useAgentChatStore.setState((s) => ({
+      tabs: s.tabs.map((t) => ({
+        ...t, draft: "", messages: [...t.messages, { ...plan, id: "p2", text: "Revised plan" }],
+      })),
+    })));
+    expect(button("Refine plan")).toBeDefined();
+    expect(button("Implement plan")).toBeDefined();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    useAgentChatStore.setState(original);
+    useAgentSetupStore.setState(setup);
+  }
+});
+
 it("recalls this chat's prompts while running and returns to an empty composer", async () => {
   const original = useAgentChatStore.getState();
   const setup = useAgentSetupStore.getState();

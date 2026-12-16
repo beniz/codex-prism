@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Refine plan now prompts for feedback in the chat composer. Go back to the plan choices without losing your draft.
+
 ## 1.9.0
 
 - Export PDF opens the save dialog in the main document’s folder by default.
