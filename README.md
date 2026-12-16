@@ -7,7 +7,67 @@
 
 Work on several parts of a document at once, review the results, and keep the changes you want. codex-prism brings your local files, AI conversations, compiled PDF, and Git history into one desktop workspace.
 
+<p align="center">
+  <a href="docs/images/features/workspace.webp"><img src="docs/images/features/workspace.webp" width="900" alt="Dark workspace with LaTeX source, a Codex chat about the morning peak, and the compiled air quality paper." /></a>
+</p>
+
 [Download](https://github.com/beniz/codex-prism/releases/latest) · [Quickstart](#quickstart) · [Migrate from OpenAI Prism](docs/openai-prism-migration.md) · [Features](#features) · [Technical reference](README_AGENTS.md)
+
+## Features
+
+Follow a sample paper, *Urban Air Quality Forecasting*, from the first prompt to manuscript review. The examples use fictional data, simulated chats, and a sample Git repository.
+
+### Start a project with a conversation
+
+Open **Set up with Codex** and describe what you want to write. Point Codex to the station readings and ask for a plot of measured and predicted air quality. Review the folder, sources, shared instructions, and first task before creating the project. You can start from a blank document or [your own template](README_AGENTS.md#private-templates).
+
+<p align="center">
+  <a href="docs/images/features/setup.webp"><img src="docs/images/features/setup.webp" width="480" alt="Codex turns a request about hourly measurements into a first task and shared writing instructions." /></a>
+</p>
+
+### Bring data into the paper
+
+Register files, local folders, web pages, or service APIs once for all project chats. Type `@` and press Tab to [choose a source](#data-source-references). For example, ask Codex to compare `@stations:` with forecasts on a [remote machine over SSH](docs/ssh-data-sources.md) and save the figure with the paper.
+
+<p align="center">
+  <a href="docs/images/features/sources.webp"><img src="docs/images/features/sources.webp" width="540" alt="Data sources for a local metrics API and a forecast directory on the climate lab’s SSH server." /></a>
+</p>
+
+### Work on revisions in parallel chats
+
+Ask one chat to sharpen the introduction, another to revise Figure 1, and a third to explain the study’s limitations. Each chat works on its own copy. Switch tabs to see each proposal’s PDF, or send a follow-up to refine just that version.
+
+<p align="center">
+  <a href="docs/images/features/chats.webp"><img src="docs/images/features/chats.webp" width="860" alt="Three chat tabs preview separate changes to the introduction, Figure 1, and the limitations section." /></a>
+</p>
+
+### Check the compiled PDF before you keep an edit
+
+Turn on **Changes** to compare the original and revised figure in the PDF preview. In this example, square markers make the forecast easier to follow in print. The new caption says how far the forecast fell short at each peak.
+
+**Keep** merges that chat’s whole proposal into the latest document and records a Git commit. Conflicts leave the main document untouched. Other proposals stay open. You can inspect or restore accepted versions in **History**.
+
+<p align="center">
+  <a href="docs/images/features/pdf.webp"><img src="docs/images/features/pdf.webp" width="900" alt="The revised forecast plot and caption appear beside the chat and a visual comparison of the two plots." /></a>
+</p>
+
+### Write with coauthors on GitHub or Gitea
+
+Choose **Connect shared project** to work together through Git. Autosave stays local. **Save** and **Keep** schedule synchronization with the connected branch. Under **Project branches**, [preview a collaborator’s branch or pull request](docs/collaboration.md#review-a-collaborators-branch-or-pull-request) without switching away from your draft.
+
+<p align="center">
+  <a href="docs/images/features/branches.webp"><img src="docs/images/features/branches.webp" width="580" alt="Project branches lists two pull requests and offers to preview remote work while staying on main." /></a>
+</p>
+
+### Ask for a manuscript review
+
+Choose **Request review** and ask Codex, *“Do four weeks of October measurements support our claims about winter?”* The reviewer works on a separate local branch. **Save review** records the findings independently of the suggested edits. **Keep selected** accepts changes to the files you choose.
+
+<p align="center">
+  <a href="docs/images/features/review.webp"><img src="docs/images/features/review.webp" width="880" alt="Reviewer findings flag a claim about year-round accuracy alongside controls to save the report or accept selected files." /></a>
+</p>
+
+This README describes the current `main` branch. See the [release notes](https://github.com/beniz/codex-prism/releases/latest) for packaged versions and the [changelog](CHANGELOG.md) for recent changes.
 
 ## Quickstart
 
@@ -59,47 +119,13 @@ The installer reuses existing tools and installs missing Codex, MiKTeX, and WebV
 2. Open a LaTeX project, or create one from a template.
 3. Ask for an edit, inspect the PDF, then choose **Keep** or **Discard changes**.
 
+Chats without pending changes show the latest main PDF. To resume manual source editing, wait for running chats to finish and resolve their proposals. [Saving a reviewer’s findings](docs/collaboration.md#request-a-review) lets you defer the suggested edits and keep writing.
+
 Python environments and scientific skills are optional. You can configure them later.
 
 Open **Keyboard shortcuts** beside the GitHub icon in the projects or workspace footer for the keys used on your platform.
 
 Hover over an equation in the LaTeX editor to preview unsaved math with KaTeX. For project macros and package-specific output, consult the compiled PDF. Toggle previews in **Settings → Editor**.
-
-## Features
-
-| What makes it useful | What you can do |
-| --- | --- |
-| **Parallel chats for one document** | Draft the introduction, refine figures, and revise conclusions at the same time. Each chat has its own proposal and PDF preview. |
-| **Automatic merging on Keep** | Merge a chat's changes into the latest main document. Earlier accepted work is preserved; conflicting edits are reported for repair. |
-| **Git-collaborative writing** | Keep creates an ordinary Git commit with a shortened prompt title and a summary of accepted changes. Optionally include full prompts; inspect or restore earlier versions in History. |
-| **Private templates** | Reuse your conference papers, slide decks, theses, and technical reports—with bibliography, styles, logos, figures, and writing instructions. |
-| **Per-document data sources** | Share files, local directories, and remote directories across the project's chats. Delegate research to existing Codex servers on other machines through SSH, without mounting remote filesystems. |
-| **Shared project instructions** | Set the document's purpose, audience, and standing guidance once. Every chat receives them on its next turn. |
-
-This README describes the current `main` branch. See the [release notes](https://github.com/beniz/codex-prism/releases/latest) for packaged versions and the [changelog](CHANGELOG.md) for recent changes.
-
-## See the workflow
-
-![Workspace with project files, LaTeX source, Codex chat, and PDF preview](docs/images/codex-prism-workspace.png)
-
-*Workspace overview from an earlier version; controls and shortcuts have evolved.*
-
-**You choose when work joins the document.** Keep accepts one chat's whole proposal. Pending chats retain their own versions; chats without pending work show the latest main PDF. A follow-up refines its existing proposal. Manual LaTeX editing unlocks when running work and pending proposals are resolved.
-
-Try separate chats with focused requests:
-
-```text
-Chat A: Shorten the introduction.
-Preserve the research question and citations.
-
-Chat B: Improve the results figure captions.
-Keep the reported values unchanged.
-
-Chat C: Draft a limitations slide using @attachments:/paper.pdf.
-Cite the source pages.
-```
-
-For the third example, add the paper in project settings first, then type `@` and press Tab to choose its registered reference.
 
 ## Everyday tools
 
