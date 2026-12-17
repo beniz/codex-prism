@@ -6,6 +6,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @layer components {
+  .chat-text {
+    font-size: var(--chat-font-size, var(--text-sm));
+    line-height: var(--text-sm--line-height);
+  }
+
   .source-field-label {
     @apply font-semibold text-sky-800 dark:text-sky-300;
   }

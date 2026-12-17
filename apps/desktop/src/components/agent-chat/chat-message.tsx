@@ -212,7 +212,7 @@ export const Message = memo(function Message({ item: m }: { item: ChatItem }) {
   return (
     <article
       className={cn(
-        "text-sm leading-relaxed",
+        "chat-text leading-relaxed",
         m.type === "userMessage"
           ? "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2.5"
           : m.phase === "commentary"
@@ -240,7 +240,7 @@ export const Message = memo(function Message({ item: m }: { item: ChatItem }) {
           />
         </div>
       )}
-      <div className="chat-markdown break-words [&_a]:underline [&_code]:font-mono [&_code]:text-xs [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_p]:my-2 [&_pre]:my-2 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5">
+      <div className="chat-markdown break-words [&_a]:underline [&_code]:font-mono [&_code]:text-[0.86em] [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_p]:my-2 [&_pre]:my-2 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5">
         <ReactMarkdown
           components={markdownComponents}
           remarkPlugins={[remarkGfm, remarkMath]}

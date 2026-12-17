@@ -34,7 +34,7 @@ export function QuestionRequest({
     setAnswers((old) => ({ ...old, [question]: answer }));
   const choiceClass = (selected: boolean) =>
     cn(
-      "flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
+      "flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 chat-text focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
       selected
         ? "border-violet-400 bg-violet-50 dark:border-violet-500 dark:bg-violet-950"
         : "border-border hover:bg-muted/70",
@@ -78,7 +78,7 @@ export function QuestionRequest({
               disabled={submitting}
               className="min-w-0 space-y-2 disabled:opacity-60"
             >
-              <legend className="mb-2 font-medium text-sm">
+              <legend className="mb-2 font-medium chat-text">
                 {questions.length > 1 && `${index + 1}. `}
                 {q.question}
               </legend>
@@ -150,7 +150,7 @@ export function QuestionRequest({
                 <textarea
                   aria-label={`Your answer: ${q.question}`}
                   rows={2}
-                  className="block w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="block w-full resize-y rounded-lg border border-input bg-background px-3 py-2 chat-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   placeholder="Type your answer…"
                   value={answer?.text ?? ""}
                   onChange={(e) =>

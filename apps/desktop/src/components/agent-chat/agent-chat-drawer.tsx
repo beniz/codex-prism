@@ -4,7 +4,7 @@ import { SourceCompletion } from "./source-completion";
 import { listContinuation } from "@/lib/composer-lists";
 import { ChatPanes } from "./chat-panes";
 import { ActivityLabel } from "./activity-label";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpIcon,
   SquareIcon,
@@ -25,6 +25,7 @@ import {
   CheckIcon,
   SearchIcon,
 } from "lucide-react";
+import { useChatFontStore } from "@/stores/settings-store";
 import { useDocumentStore } from "@/stores/document-store";
 import { backend, type AgentEvent, type Session } from "@/lib/backend";
 import { open as openFiles } from "@/lib/backend/desktop-host";
@@ -99,6 +100,7 @@ export function AgentChatDrawer({
     models: useAgentSetupStore((state) => state.models),
     checkStatus: useAgentSetupStore((state) => state.checkStatus),
   };
+  const chatFontSize = useChatFontStore((s) => s.chatFontSize);
   const [open, setOpen] = useState(true);
   const [settings, setSettings] = useState(false);
   const openConnection = useCallback(() => setSettings(true), []);
@@ -171,7 +173,7 @@ export function AgentChatDrawer({
       current = false;
     };
   }, [s.projectId, s.isStreaming]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (input.current && !awaitingAnswer) {
       if (inputHeight !== null) {
         input.current.style.height = `${inputHeight}px`;
@@ -180,7 +182,7 @@ export function AgentChatDrawer({
         input.current.style.height = `${Math.min(input.current.scrollHeight, 128)}px`;
       }
     }
-  }, [t.draft, open, inputHeight, awaitingAnswer]);
+  }, [t.draft, open, inputHeight, awaitingAnswer, chatFontSize]);
   const model =
     setup.models.find((m) => m.model === s.selectedModel) ||
     setup.models.find((m) => m.isDefault);
@@ -272,6 +274,9 @@ export function AgentChatDrawer({
   return (
     <section
       aria-label="Codex chat"
+      data-chat-font-shortcuts=""
+      tabIndex={-1}
+      style={{ "--chat-font-size": `${chatFontSize}px` } as React.CSSProperties}
       className={cn(
         "@container/chat flex min-h-0 shrink-0 flex-col overflow-hidden border-t bg-background",
         open && (fillHeight ? "flex-1" : "h-[min(28rem,55%)]"),
@@ -629,7 +634,7 @@ export function AgentChatDrawer({
                   ref={input}
                   rows={2}
                   aria-label={refining ? "Plan feedback" : "Message Codex"}
-                  className="block min-h-14 w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground/70"
+                  className="block min-h-14 w-full resize-none border-0 bg-transparent px-2 py-1.5 chat-text outline-none placeholder:text-muted-foreground/70"
                   placeholder={
                     t.isStreaming
                       ? "Guide the current turn…"

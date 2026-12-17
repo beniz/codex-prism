@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { useSettingsStore } from "@/stores/settings-store";
+import { syncChatFontAcrossWindows, useChatFontStore, useSettingsStore } from "@/stores/settings-store";
 beforeEach(() => localStorage.clear());
 for (const compilerBackend of ["tectonic", "texlive"]) {
   it(`migrates ${compilerBackend} without losing preferences`, async () => {
@@ -74,3 +74,35 @@ it("remembers disabled math previews across sessions", async () => {
   await useSettingsStore.persist.rehydrate();
   expect(useSettingsStore.getState().mathPreview).toBe(false);
 });
+
+it("shares only the latest chat size across windows and refreshes on focus", () => {
+  const key = "codex-prism-chat-font-size";
+  const stop = syncChatFontAcrossWindows();
+  try {
+    useSettingsStore.getState().setEditorFontSize(18);
+    useChatFontStore.getState().setChatFontSize(22);
+    expect(localStorage.getItem(key)).toBe("22");
+    localStorage.setItem(key, "24");
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: "23" }));
+    expect(useChatFontStore.getState().chatFontSize).toBe(24);
+    expect(useSettingsStore.getState().editorFontSize).toBe(18);
+    useSettingsStore.getState().setEditorFontSize(16);
+    expect(localStorage.getItem(key)).toBe("24");
+    localStorage.setItem(key, "20");
+    window.dispatchEvent(new Event("focus"));
+    expect(useChatFontStore.getState().chatFontSize).toBe(20);
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+    expect(useChatFontStore.getState().chatFontSize).toBe(14);
+  } finally {
+    stop();
+  }
+});
+
+it.each([[8, 10], [38, 32], [15.7, 16], [Number.NaN, 14]])(
+  "normalizes chat font size %s to %s",
+  (input, expected) => {
+    useChatFontStore.getState().setChatFontSize(input);
+    expect(useChatFontStore.getState().chatFontSize).toBe(expected);
+  },
+);

@@ -1,10 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useChatFontStore } from "@/stores/settings-store";
 import type { TabState } from "@/stores/agent-chat-store";
 import { ChatHistory } from "./chat-history";
 import { TranscriptActivity } from "./transcript-activity";
 
 interface PaneState { offset: number | null; count: number; characters: number; scroll: number; follow: boolean }
 const Pane = memo(function Pane({ tab, active, state }: { tab: TabState; active: boolean; state: PaneState }) {
+  const chatFontSize = useChatFontStore((s) => s.chatFontSize);
   const viewport = useRef<HTMLDivElement>(null);
   const follow = useRef(state.follow);
   const [snapshot, setSnapshot] = useState(tab.messages);
@@ -41,6 +43,14 @@ const Pane = memo(function Pane({ tab, active, state }: { tab: TabState; active:
     if (active && follow.current && viewport.current)
       viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [snapshot]);
+  useLayoutEffect(() => {
+    if (!active || !follow.current) return;
+    // The parent measures the resized composer later in this layout pass.
+    queueMicrotask(() => {
+      if (viewport.current && follow.current)
+        viewport.current.scrollTop = viewport.current.scrollHeight;
+    });
+  }, [chatFontSize]);
   return <div aria-hidden={!active} inert={!active} className="absolute inset-0 space-y-4 overflow-y-auto" style={{ opacity: active ? 1 : 0, pointerEvents: active ? "auto" : "none", contain: "layout paint", scrollBehavior: "auto", overflowAnchor: "none", willChange: "opacity" }}
     ref={viewport} onScroll={e => {
       const el = e.currentTarget;

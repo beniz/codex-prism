@@ -1,3 +1,4 @@
+import { syncChatFontAcrossWindows } from "@/stores/settings-store";
 import { useInitialProjectTask } from "@/hooks/use-initial-project-task";
 import { ThemeProvider, useTheme } from "next-themes";
 import { ErrorBoundary } from "react-error-boundary";
@@ -119,6 +120,7 @@ export function App({ onReady }: { onReady?: () => void }) {
 
   // Register global keyboard shortcuts (Cmd+S, Cmd+N) at the app level
   useKeyboardShortcuts();
+  useEffect(syncChatFontAcrossWindows, []);
 
   useEffect(() => {
     const preventNativeContextMenu = (event: MouseEvent) => {

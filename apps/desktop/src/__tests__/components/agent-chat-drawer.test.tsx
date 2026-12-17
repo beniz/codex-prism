@@ -2,6 +2,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AgentChatDrawer } from "@/components/agent-chat/agent-chat-drawer";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useChatFontStore } from "@/stores/settings-store";
 import { useAgentSetupStore } from "@/stores/agent-setup-store";
 import { useAgentChatStore } from "@/stores/agent-chat-store";
 
@@ -341,5 +343,75 @@ it("shows questions in the composer, retains choices across chats, and submits o
     host.remove();
     useAgentChatStore.setState(original);
     useAgentSetupStore.setState(setup);
+  }
+});
+
+it("resizes messages and the composer in a new chat without clearing its draft", async () => {
+  const original = useAgentChatStore.getState();
+  const settings = useChatFontStore.getState();
+  const status = useAgentSetupStore.getState().status;
+  useAgentSetupStore.setState({ status: "ready" });
+  const check = vi.spyOn(useAgentSetupStore.getState(), "checkStatus").mockResolvedValue(undefined);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  document.body.append(host);
+  function Workspace() {
+    useKeyboardShortcuts();
+    return <AgentChatDrawer />;
+  }
+  useAgentChatStore.setState({
+    tabs: original.tabs.map((t) => ({
+      ...t,
+      sessionId: null,
+      draft: "Keep typing",
+      messages: [{ id: "m", type: "agentMessage", text: "Hello" }],
+    })),
+  });
+  try {
+    await act(async () => root.render(<Workspace />));
+    const composer = host.querySelector("textarea")!;
+    const chat = host.querySelector<HTMLElement>('section[aria-label="Codex chat"]')!;
+    const press = async (target: Element, key: string, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent("keydown", {
+        key, bubbles: true, cancelable: true, ...init,
+      });
+      await act(async () => { target.dispatchEvent(event); });
+      return event.defaultPrevented;
+    };
+    expect(host.querySelector('select[aria-label="Chat font size"]')).toBeNull();
+    vi.useFakeTimers();
+    composer.focus();
+    expect(await press(composer, "+", { ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(chat.style.getPropertyValue("--chat-font-size")).toBe("15px");
+    const activity = chat.querySelector("[data-activity-tone]")!;
+    expect(activity.textContent).toBe("Chat 15 px");
+    expect(chat.textContent).toContain("Shift+Tab to switch");
+    await act(async () => useAgentChatStore.setState({ error: "Test failure" }));
+    expect(activity.textContent).toContain("Action failed");
+    expect(activity.textContent).toContain("Chat 15 px");
+    await act(async () => useAgentChatStore.setState({ error: null }));
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(await press(composer, "-", {})).toBe(false);
+    await press(document.body, "+", { ctrlKey: true });
+    expect(useChatFontStore.getState().chatFontSize).toBe(15);
+    chat.focus();
+    expect(await press(chat, "-", { metaKey: true })).toBe(true);
+    expect(chat.style.getPropertyValue("--chat-font-size")).toBe("14px");
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(activity.textContent).toBe("Chat 14 px");
+    await act(async () => { vi.advanceTimersByTime(500); });
+    expect(activity.textContent).toBe("Project context included");
+    expect(chat.textContent).toContain("Shift+Tab to switch");
+    expect(chat.querySelector("article.chat-text")).toBeTruthy();
+    expect(composer.classList.contains("chat-text")).toBe(true);
+    expect(composer.value).toBe("Keep typing");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+    settings.setChatFontSize(settings.chatFontSize);
+    useAgentSetupStore.setState({ status });
+    useAgentChatStore.setState(original);
+    check.mockRestore();
   }
 });

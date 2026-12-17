@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { activeProposal, useAgentChatStore } from "@/stores/agent-chat-store";
 import { useAgentSetupStore } from "@/stores/agent-setup-store";
+import { useChatFontStore } from "@/stores/settings-store";
 import { useDocumentStore } from "@/stores/document-store";
 import { activityLabels, useActivityStore } from "@/stores/activity-store";
 import { useProposalPdfError } from "@/hooks/use-chat-pdf";
@@ -81,7 +82,8 @@ export const ActivityLine = memo(function ActivityLine({
       .filter(([id, , running]) => id !== chat.activeId && running)
       .map(([id]) => id),
   ]);
-  let text = "Project context included";
+  const fontSize = useChatFontStore((s) => s.showFontSize ? s.chatFontSize : null);
+  let text = fontSize ? `Chat ${fontSize} px` : "Project context included";
   let detail: string | undefined;
   let tone: "idle" | "busy" | "waiting" | "error" = "idle";
   let connect = false;
@@ -192,6 +194,9 @@ export const ActivityLine = memo(function ActivityLine({
         aria-hidden="true"
         className={`size-3 shrink-0 ${tone === "busy" ? "animate-spin motion-reduce:animate-none" : ""} ${tone === "error" ? "text-destructive" : tone === "waiting" ? "text-amber-500" : ""}`}
       />
+      {fontSize && (tone !== "idle" || connect) && (
+        <span className="shrink-0 tabular-nums">Chat {fontSize} px ·</span>
+      )}
       {connect ? (
         <button
           className="truncate underline underline-offset-2"

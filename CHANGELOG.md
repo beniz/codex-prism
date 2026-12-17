@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Adjust the font size for messages, prompts, and Plan questions in Settings → Chat or press Ctrl++ / Ctrl+- (Cmd on macOS) while chat has focus. The settings text previews the size, and changes apply across projects and open windows independently of the LaTeX editor.
+
 - Refine plan now prompts for feedback in the chat composer. Go back to the plan choices without losing your draft.
 
 ## 1.9.0

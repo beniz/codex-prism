@@ -1,10 +1,16 @@
 import { useEffect } from "react";
 import { invoke } from "@/lib/backend";
 import { getAppZoomAction, shouldHandleAppZoomShortcut } from "@/lib/app-zoom";
+import { useChatFontStore } from "@/stores/settings-store";
 import { useDocumentStore } from "@/stores/document-store";
 
 export function useKeyboardShortcuts() {
   useEffect(() => {
+    let fontTimer: number | undefined;
+    const hideFontSize = () => {
+      fontTimer = undefined;
+      useChatFontStore.setState({ showFontSize: false });
+    };
     const handleZoomKeyDown = (e: KeyboardEvent) => {
       const zoomAction = getAppZoomAction(e);
       if (!zoomAction || !shouldHandleAppZoomShortcut(e.target)) {
@@ -13,6 +19,18 @@ export function useKeyboardShortcuts() {
 
       e.preventDefault();
       e.stopPropagation();
+      if (
+        !e.isComposing &&
+        zoomAction !== "reset" &&
+        e.target instanceof Element &&
+        e.target.closest("[data-chat-font-shortcuts]")
+      ) {
+        const { chatFontSize, setChatFontSize } = useChatFontStore.getState();
+        setChatFontSize(chatFontSize + (zoomAction === "in" ? 1 : -1));
+        useChatFontStore.setState({ showFontSize: true });
+        window.clearTimeout(fontTimer);
+        fontTimer = window.setTimeout(hideFontSize, 1500);
+      }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -61,6 +79,10 @@ export function useKeyboardShortcuts() {
     window.addEventListener("keydown", handleKeyDown);
     document.addEventListener("keydown", handleZoomKeyDown, true);
     return () => {
+      if (fontTimer !== undefined) {
+        window.clearTimeout(fontTimer);
+        hideFontSize();
+      }
       window.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("keydown", handleZoomKeyDown, true);
     };

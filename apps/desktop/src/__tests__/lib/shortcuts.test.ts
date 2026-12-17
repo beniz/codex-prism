@@ -10,5 +10,6 @@ it.each([
   expect(shortcutLabel("capture", os)).toBe(`${mod}+Shift+X`);
   expect(shortcutLabel("compile", os)).toBe(`${mod}+Enter`);
   expect(shortcutLabel("pdfFind", os)).toBe(`${mod}+F / ${mod}+S`);
+  expect(shortcutLabel("chatFontSize", os)).toBe(`${mod}++ / ${mod}+-`);
   expect(shortcutLabel("mode", os)).toBe("Shift+Tab");
 });

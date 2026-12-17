@@ -1,4 +1,4 @@
-import { useSettingsStore } from "@/stores/settings-store";
+import { useChatFontStore, useSettingsStore } from "@/stores/settings-store";
 import { shortcutLabel } from "@/lib/shortcuts";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ConnectSharedProject } from "./collaboration";
@@ -40,6 +40,7 @@ import {
   PanelLeftIcon,
   PlusIcon,
   SettingsIcon,
+  MessageSquareIcon,
   GithubIcon,
   MonitorIcon,
   MoonIcon,
@@ -74,7 +75,7 @@ interface DefaultProject {
 }
 
 type ProjectPickerSection = "projects" | "settings";
-type SettingsDetailSection = "provider" | "environment" | "editor";
+type SettingsDetailSection = "provider" | "environment" | "editor" | "chat";
 
 type ProjectPreviewState =
   | { status: "loading" }
@@ -425,6 +426,13 @@ export function ProjectPicker() {
                   onClick={() => setSettingsDetailSection("environment")}
                 />
                 <SettingsDetailButton active={settingsDetailSection === "editor"} icon={FileTextIcon} label="Editor" meta="LaTeX source" onClick={() => setSettingsDetailSection("editor")} />
+                <SettingsDetailButton
+                  active={settingsDetailSection === "chat"}
+                  icon={MessageSquareIcon}
+                  label="Chat"
+                  meta="Font size"
+                  onClick={() => setSettingsDetailSection("chat")}
+                />
               </aside>
 
               <div className="min-w-0">
@@ -432,6 +440,8 @@ export function ProjectPicker() {
                   <SettingsPanel title="Editor" icon={FileTextIcon}>
                     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mathPreview} onChange={e => useSettingsStore.getState().setMathPreview(e.target.checked)} />Preview math on hover ({shortcutLabel("mathPreview")})</label>
                   </SettingsPanel>
+                ) : settingsDetailSection === "chat" ? (
+                  <ChatSettings />
                 ) : settingsDetailSection === "provider" ? (
                   <SettingsPanel
                     title="Provider"
@@ -865,6 +875,35 @@ function SettingsPanel({
       </div>
       <div className={cn("p-4", contentClassName)}>{children}</div>
     </section>
+  );
+}
+
+function ChatSettings() {
+  const size = useChatFontStore((s) => s.chatFontSize);
+  const setSize = useChatFontStore((s) => s.setChatFontSize);
+  return (
+    <SettingsPanel title="Chat" icon={MessageSquareIcon}>
+      <label className="flex items-center justify-between gap-4 text-sm font-medium">
+        Chat font size
+        <select
+          aria-label="Chat font size"
+          className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+          value={size}
+          onChange={(event) => setSize(Number(event.target.value))}
+        >
+          {Array.from({ length: 23 }, (_, i) => i + 10).map((value) => (
+            <option key={value} value={value}>
+              {value} px
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-3 leading-relaxed text-muted-foreground" style={{ fontSize: size }}>
+        This is the size of messages, prompts, and Plan questions in every chat,
+        project, and window. Use {shortcutLabel("chatFontSize")} while chat has
+        focus to adjust it.
+      </p>
+    </SettingsPanel>
   );
 }
 

@@ -87,3 +87,45 @@ export function settingsPreferences(value: unknown) {
     editorFontSize: normalizeFontSize(state.editorFontSize),
   };
 }
+
+// A separate key lets open windows share this preference without overwriting
+// one another's editor, compiler, or approval settings.
+const CHAT_FONT_KEY = "codex-prism-chat-font-size";
+
+function readChatFontSize() {
+  const saved = localStorage.getItem(CHAT_FONT_KEY);
+  return normalizeFontSize(saved?.trim() ? Number(saved) : undefined);
+}
+
+export const useChatFontStore = create<{
+  chatFontSize: number;
+  showFontSize: boolean;
+  setChatFontSize: (size: number) => void;
+}>((set) => ({
+  chatFontSize: readChatFontSize(),
+  showFontSize: false,
+  setChatFontSize(size) {
+    const chatFontSize = normalizeFontSize(size);
+    localStorage.setItem(CHAT_FONT_KEY, String(chatFontSize));
+    set({ chatFontSize });
+  },
+}));
+
+export function syncChatFontAcrossWindows() {
+  // Read the latest value even when an older storage event was queued.
+  const refresh = () => {
+    const chatFontSize = readChatFontSize();
+    if (chatFontSize !== useChatFontStore.getState().chatFontSize)
+      useChatFontStore.setState({ chatFontSize });
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === CHAT_FONT_KEY || event.key === null) refresh();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("focus", refresh);
+  refresh();
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("focus", refresh);
+  };
+}

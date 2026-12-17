@@ -128,6 +128,12 @@ export const shortcuts = {
     action: "Close search, cancel capture, or exit paper view",
     key: "Escape",
   },
+  chatFontSize: {
+    group: "Chat",
+    action: "Increase / decrease chat font size",
+    key: "Mod-+ / Mod--",
+    context: "With the chat focused",
+  },
   send: { group: "Chat", action: "Send message", key: "Enter" },
   newline: { group: "Chat", action: "Insert a new line", key: "Shift-Enter" },
   mode: {
