@@ -27,10 +27,12 @@ Open **Set up with Codex** and describe what you want to write. Point Codex to t
 
 ### Bring data into the paper
 
-Register files, local folders, web pages, or service APIs once for all project chats. Type `@` and press Tab to [choose a source](#data-source-references). For example, ask Codex to compare `@stations:` with forecasts on a [remote machine over SSH](docs/ssh-data-sources.md) and save the figure with the paper.
+Add a protocol PDF, link a directory of station readings, paste a URL, or connect to a [remote research server over SSH](docs/ssh-data-sources.md). Files are copied into the project when you save. Directories stay where they are. You can also [connect a service API](#everyday-tools) for live metrics.
+
+Type `@` and press Tab to [choose a source](#data-source-references) in any project chat. Try asking Codex to compare `@stations:` with `@forecasts:` and plot the largest errors.
 
 <p align="center">
-  <a href="docs/images/features/sources.webp"><img src="docs/images/features/sources.webp" width="540" alt="Data sources for a local metrics API and a forecast directory on the climate lab’s SSH server." /></a>
+  <a href="docs/images/features/sources.webp"><img src="docs/images/features/sources.webp" width="640" alt="Four examples show how to add files, link a local directory, enter a web address, and connect an SSH host and remote directory." /></a>
 </p>
 
 ### Work on revisions in parallel chats
