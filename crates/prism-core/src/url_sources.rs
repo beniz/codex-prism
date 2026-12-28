@@ -36,7 +36,12 @@ fn within(base: &Url, url: &Url, api: bool) -> bool {
                         .path()
                         .starts_with(&format!("{}/", base.path().trim_end_matches('/'))))
         } else {
+            // Directory servers may redirect /folder to /folder/.
             url == base
+                || (!base.path().ends_with('/')
+                    && url.path().strip_suffix('/') == Some(base.path())
+                    && url.query() == base.query()
+                    && url.fragment() == base.fragment())
         }
 }
 
@@ -129,6 +134,31 @@ pub(crate) async fn bounded_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_scope_allows_only_a_missing_trailing_slash() {
+        let root = base("http", "http://localhost:8106/full?q=1").unwrap();
+        let directory = root.join("/full/?q=1").unwrap();
+        assert!(within(&root, &root, false));
+        assert!(within(&root, &directory, false));
+        assert!(!within(&directory, &root, false));
+        for target in [
+            "/full/",
+            "/full/?q=2",
+            "/full/?q=1#other",
+            "/full/child?q=1",
+            "/other/?q=1",
+            "/full//?q=1",
+            "http://localhost:8107/full/?q=1",
+            "https://localhost:8106/full/?q=1",
+            "http://user@localhost:8106/full/?q=1",
+        ] {
+            let url = root.join(target).unwrap();
+            assert!(!within(&root, &url, false), "{target}");
+            assert!(!within(&directory, &url, false), "{target}");
+        }
+    }
+
     #[test]
     fn restricts_api_scope() {
         let root = base("serviceApi", "http://localhost:8097/api").unwrap();
@@ -159,6 +189,7 @@ mod fixtures {
                 "POST /api/win_data HTTP",
                 "GET /api/metrics?q=1 HTTP",
                 "GET /api HTTP",
+                "GET /api/ HTTP",
             ] {
                 let (mut socket, _) = listener.accept().await.unwrap();
                 let mut request = Vec::new();
@@ -169,6 +200,13 @@ mod fixtures {
                     request.extend_from_slice(&buf[..n]);
                 }
                 assert!(String::from_utf8_lossy(&request).starts_with(expected));
+                if expected == "GET /api HTTP" {
+                    socket
+                        .write_all(b"HTTP/1.0 301 Moved Permanently\r\nLocation: /api/\r\nContent-Length: 0\r\n\r\n")
+                        .await
+                        .unwrap();
+                    continue;
+                }
                 socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n[0.4,0.2]").await.unwrap();
             }
         });

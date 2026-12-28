@@ -5,6 +5,8 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Generic HTTP sources now follow redirects that add a missing trailing slash to a directory URL.
+
 ## 1.9.1
 
 - Adjust the font size for messages, prompts, and Plan questions in Settings → Chat or press Ctrl++ / Ctrl+- (Cmd on macOS) while chat has focus. The settings text previews the size, and changes apply across projects and open windows independently of the LaTeX editor.
