@@ -61,8 +61,9 @@ export function ProjectInstructions({ projectId, projectName, renameProject }: {
   return <>
     <button type="button" className="w-full min-w-0 rounded-md px-1 font-semibold text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setName(projectName ?? ""); setRenameError(null); setOpen(true); }} title="Project settings" aria-label="Project settings"><span className="block truncate">{projectName ?? "Project instructions"}</span>{saved.trim() && <span className="sr-only">Instructions configured</span>}</button>
     <Dialog open={open} onOpenChange={value => { if (!busy && !renaming) setOpen(value); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Project settings</DialogTitle><DialogDescription>Shared instructions apply to all chats in this project from their next turn. Data sources provide reference material; required document assets are copied into the project. Stored locally in Prism.</DialogDescription></DialogHeader>
+      <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))]">
+        <DialogHeader className="border-b px-6 py-4 pr-12"><DialogTitle>Project settings</DialogTitle><DialogDescription>Manage your project title, reference sources and shared instructions.</DialogDescription></DialogHeader>
+        <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
         {renameProject && <div className="space-y-2">
           <label htmlFor="project-settings-name" className="text-sm font-medium">Project title</label>
           <div className="flex gap-2"><input id="project-settings-name" className="min-w-0 flex-1 rounded-md border bg-background p-2 text-sm" value={name} disabled={locked || renaming || busy} onChange={e => setName(e.target.value)} /><Button variant="outline" disabled={locked || renaming || busy || !name.trim() || name.trim() === projectName} onClick={() => void rename()}>{renaming ? "Renaming…" : "Rename"}</Button></div>
@@ -71,13 +72,16 @@ export function ProjectInstructions({ projectId, projectName, renameProject }: {
         </div>}
         <section className="space-y-2" aria-label="Data sources">
           <h3 ref={sourcesHeading} tabIndex={-1} className="source-field-label text-sm">Data sources</h3>
-          <DataSourceEditor projectId={projectId} settings={settings} setSettings={setSettings} files={files} setFiles={setFiles} disabled={loading || busy} filesLocked={filesLocked} />
+          {open && <DataSourceEditor projectId={projectId} settings={settings} setSettings={setSettings} files={files} setFiles={setFiles} disabled={loading || busy} filesLocked={filesLocked} />}
         </section>
+        <div className="space-y-2 border-t pt-4">
         <label htmlFor="project-shared-prompt" className="text-sm font-medium">Shared project prompt</label>
         <textarea id="project-shared-prompt" aria-label="Project instructions" className="min-h-48 w-full rounded-md border bg-background p-3 text-sm" disabled={loading || busy || renaming} value={text} onChange={e => setText(e.target.value)} placeholder="Base this presentation on references/paper-draft.pdf. Target a 20-minute research talk and distinguish validated results from proposed work." />
-        <p className="text-xs text-muted-foreground">Save an empty value to clear instructions.</p>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <DialogFooter><Button variant="outline" disabled={busy || renaming} onClick={() => setOpen(false)}>Cancel</Button><Button disabled={loading || busy || renaming} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button></DialogFooter>
+        <p className="text-xs text-muted-foreground">Instructions apply to all chats from their next turn. Save an empty value to clear them.</p>
+        </div></div>
+        <div className="space-y-2 border-t px-6 py-3">
+        {error && <p role="alert" className="max-h-20 overflow-y-auto break-words text-sm text-destructive">{error}</p>}
+        <DialogFooter className="flex-row justify-end"><Button variant="outline" disabled={busy || renaming} onClick={() => setOpen(false)}>Cancel</Button><Button disabled={loading || busy || renaming} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button></DialogFooter></div>
       </DialogContent>
     </Dialog>
   </>;

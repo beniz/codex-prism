@@ -1,9 +1,10 @@
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { SshDataSources } from "@/components/agent-chat/ssh-data-sources";
+import { DataSourceEditor } from "@/components/data-source-editor";
 import { testRemoteSource, type ProjectSettings } from "@/lib/data-sources";
-vi.mock("@/lib/data-sources", () => ({
+vi.mock("@/lib/data-sources", async (original) => ({
+  ...(await original<typeof import("@/lib/data-sources")>()),
   testRemoteSource: vi.fn(async () => ({ reachable: true })),
 }));
 it("configures multiple connections, tests a draft, and removes only its own directories", async () => {
@@ -20,10 +21,12 @@ it("configures multiple connections, tests a draft, and removes only its own dir
     });
     saved = settings;
     return (
-      <SshDataSources
+      <DataSourceEditor
         projectId="project"
         settings={settings}
         setSettings={setSettings}
+        files={[]}
+        setFiles={vi.fn()}
         disabled={false}
       />
     );
@@ -55,6 +58,18 @@ it("configures multiple connections, tests a draft, and removes only its own dir
       "/research/data",
     );
     expect(host.textContent).toContain("directory is reachable");
+    await act(async () => button("Add remote directory").click());
+    expect(saved!.sources).toHaveLength(2);
+    expect(button("Add remote directory").disabled).toBe(true);
+    await edit("Remote directory", "/data/reports/");
+    await act(async () => button("Test connection").click());
+    expect(testRemoteSource).toHaveBeenLastCalledWith(
+      "project",
+      expect.objectContaining({ host: "research-host" }),
+      "/data/reports/",
+    );
+    expect(saved!.sources[1].path).toBe("/research/data");
+    expect(saved!.sources[2].connectionId).toBe(saved!.sources[1].connectionId);
     await edit("SSH host", "another-host");
     expect(host.textContent).not.toContain("directory is reachable");
     await act(async () => button("Add SSH connection").click());

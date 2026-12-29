@@ -147,11 +147,40 @@ async function edit(label: string, value: string) {
     throw new Error("Reachable SSH source not shown in sidebar");
   source.click();
   await pause();
+  function openSavedConnection() {
+    const summary = [...document.querySelectorAll("summary")].find((s) =>
+      s.textContent?.includes("fixture-host"),
+    );
+    if (!summary || summary.closest("details")?.open)
+      throw new Error("Saved connection should start collapsed");
+    summary.click();
+  }
+  openSavedConnection();
+  await waitFor(
+    () =>
+      document.querySelector<HTMLInputElement>('[aria-label="SSH host"]')
+        ?.value === "fixture-host",
+  );
+  await click("Add remote directory");
+  if (document.activeElement?.getAttribute("aria-label") !== "Remote directory")
+    throw new Error("New remote path was not focused");
+  await edit("Remote directory", "/data1/platform/code/worker/reports/");
+  await click("Test connection");
+  await click("Add remote directory");
+  await click("Save");
+  const remote = settings.sources.filter((s) => s.connectionId);
   if (
-    document.querySelector<HTMLInputElement>('[aria-label="SSH host"]')
-      ?.value !== "fixture-host"
+    remote.length !== 2 ||
+    remote[0].path !== "/research/data" ||
+    remote[1].path !== "/data1/platform/code/worker/reports/" ||
+    remote[0].connectionId !== remote[1].connectionId
   )
-    throw new Error("Connection was not retained");
+    throw new Error(
+      "Adding a second directory changed the first or saved a blank row",
+    );
+  source.click();
+  await pause();
+  openSavedConnection();
   await click("Remove connection");
   await click("Save");
   if (settings.sources.length !== 2 || settings.connections?.length)
@@ -213,6 +242,7 @@ async function edit(label: string, value: string) {
       "test feedback",
       "sidebar availability",
       "reopen",
+      "second directory on saved connection",
       "remove",
     ],
   };

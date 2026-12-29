@@ -5,6 +5,9 @@ and detailed release notes are in [docs/releases](docs/releases/README.md).
 
 ## Unreleased
 
+- Project settings now separates new data sources from existing ones in a wider dialog. Expand groups by type and individual sources to edit them.
+- Test each remote directory separately on an SSH connection. Opening an extra blank directory no longer blocks saving other sources.
+
 - Generic HTTP sources now follow redirects that add a missing trailing slash to a directory URL.
 
 ## 1.9.1

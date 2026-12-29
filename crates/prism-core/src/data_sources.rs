@@ -289,10 +289,13 @@ pub(crate) fn settings(
                 });
             }
         }
-        let mut connection_ids = BTreeSet::new();
+        let mut connection_hosts = BTreeMap::new();
         for connection in &next.connections {
             connection.validate()?;
-            if !connection_ids.insert(connection.id.clone()) {
+            if connection_hosts
+                .insert(&connection.id, &connection.host)
+                .is_some()
+            {
                 return Err("Duplicate SSH connection".into());
             }
         }
@@ -346,10 +349,18 @@ pub(crate) fn settings(
             }
 
             if let Some(connection) = &source.connection_id {
-                if !connection_ids.contains(connection)
-                    || !crate::remote_sources::unix_path(&source.path)
-                {
-                    return Err("Choose an SSH connection and an absolute remote directory".into());
+                let Some(host) = connection_hosts.get(connection) else {
+                    return Err(format!(
+                        "SSH connection missing for “{}”. Reconnect this source.",
+                        source.name
+                    ));
+                };
+                if !crate::remote_sources::unix_path(&source.path) {
+                    return Err(format!(
+                        "Enter an absolute remote directory for “{}” on “{}” without . or .. segments.",
+                        source.name,
+                        host,
+                    ));
                 }
                 source.path = source.path.trim_end_matches('/').to_owned();
                 if source.path.is_empty() {
@@ -616,6 +627,23 @@ mod tests {
         let mut next = super::settings(&app, &project.id, None).unwrap();
         assert_eq!(next.connections.len(), 1);
         assert_eq!(next.sources[0].path, "/remote/data");
+        next.sources.push(Source {
+            id: uuid::Uuid::new_v4().to_string(),
+            name: "Reports".into(),
+            path: String::new(),
+            kind: "remoteDirectory".into(),
+            connection_id: Some(next.connections[0].id.clone()),
+        });
+        let error = super::settings(&app, &project.id, Some(next.clone()))
+            .err()
+            .unwrap();
+        assert!(error.contains("Reports") && error.contains("research-host"));
+        next.sources[1].path = "/data1/platform/code/worker/reports/".into();
+        super::settings(&app, &project.id, Some(next)).unwrap();
+        let mut next = super::settings(&app, &project.id, None).unwrap();
+        assert_eq!(next.sources[0].path, "/remote/data");
+        assert_eq!(next.sources[1].path, "/data1/platform/code/worker/reports");
+        assert_eq!(next.sources[0].connection_id, next.sources[1].connection_id);
         next.connections.clear();
         assert!(super::settings(&app, &project.id, Some(next)).is_err());
         assert_eq!(saved.sources.len(), 1);

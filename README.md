@@ -32,7 +32,7 @@ Add a protocol PDF, link a directory of station readings, paste a URL, or connec
 Type `@` and press Tab to [choose a source](#data-source-references) in any project chat. Try asking Codex to compare `@stations:` with `@forecasts:` and plot the largest errors.
 
 <p align="center">
-  <a href="docs/images/features/sources.webp"><img src="docs/images/features/sources.webp" width="640" alt="Four examples show how to add files, link a local directory, enter a web address, and connect an SSH host and remote directory." /></a>
+  <a href="docs/images/features/sources.webp"><img src="docs/images/features/sources.webp" width="640" alt="Add files, link a directory, enter a URL, and expand an SSH connection to see its saved Forecasts and Observations directories." /></a>
 </p>
 
 ### Work on revisions in parallel chats
